@@ -2,6 +2,7 @@
 
 import { NotificationBellButton } from "@/app/components/dashboard/notification-bell-button";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { DashboardShell } from "@/app/components/dashboard/dashboard-shell";
 import {
@@ -9,6 +10,15 @@ import {
   scoreNoun,
   useDashboardExam,
 } from "@/app/components/dashboard/use-dashboard-exam";
+import { toDashboardExamId } from "@/lib/exam-ids";
+import {
+  advanceMockState,
+  createMockSession,
+  findActiveMockSessionId,
+  MockError,
+} from "@/lib/mock";
+
+const MOCK_SESSION_KEY = "linguatude_mock_session_id";
 
 const SECTIONS = [
   { name: "1. Listening", duration: "10 minutes", questions: "10 questions" },
@@ -33,9 +43,14 @@ const PREP = [
 ] as const;
 
 export function MockFull() {
+  const router = useRouter();
   const exam = useDashboardExam();
+  const examId = toDashboardExamId(exam);
   const noun = scoreNoun(exam);
   const [pct, setPct] = useState(12);
+  const [starting, setStarting] = useState(false);
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const ready = pct >= 100;
 
   useEffect(() => {
@@ -45,6 +60,57 @@ export function MockFull() {
     }, 280);
     return () => window.clearInterval(id);
   }, [ready]);
+
+  useEffect(() => {
+    void findActiveMockSessionId().then(setActiveId).catch(() => setActiveId(null));
+  }, []);
+
+  async function startFresh() {
+    if (starting) return;
+    setStarting(true);
+    setError(null);
+    try {
+      const session = await createMockSession(examId, "full");
+      try {
+        await advanceMockState(session.sessionId, "start");
+      } catch {
+        /* start may already be applied by create */
+      }
+      try {
+        window.sessionStorage.setItem(MOCK_SESSION_KEY, session.sessionId);
+      } catch {
+        /* ignore */
+      }
+      router.push("/dashboard/mock/listening");
+    } catch (err) {
+      if (err instanceof MockError) {
+        if (err.activeSessionId) {
+          setActiveId(err.activeSessionId);
+          setError("A mock is already in progress. Resume it instead.");
+        } else if (err.code.includes("permission-denied")) {
+          setError("Full mocks require Trial or Premium.");
+        } else {
+          setError(err.message);
+        }
+      } else {
+        setError(
+          err instanceof Error ? err.message : "Could not start mock test.",
+        );
+      }
+      setStarting(false);
+    }
+  }
+
+  function resume() {
+    const id = activeId;
+    if (!id) return;
+    try {
+      window.sessionStorage.setItem(MOCK_SESSION_KEY, id);
+    } catch {
+      /* ignore */
+    }
+    router.push("/dashboard/mock/listening");
+  }
 
   const circumference = 2 * Math.PI * 28;
   const offset = circumference - (pct / 100) * circumference;
@@ -68,26 +134,37 @@ export function MockFull() {
       }
     >
       <div className="mx-auto w-full max-w-6xl space-y-4 pb-8">
-        <div className="flex flex-col gap-3 rounded-xl border border-[#FDBA74] bg-[#FFF7ED] px-4 py-3 sm:flex-row sm:items-center sm:justify-between ui-fade-up">
-          <p className="inline-flex items-start gap-2 text-sm text-[#141B2B]">
-            <WarnIcon />
-            Your previous test was interrupted. Your answers have been saved.
+        {error ? (
+          <p className="rounded-xl border border-red-200 bg-[#FEF2F2] px-4 py-3 text-sm text-red-700">
+            {error}
           </p>
-          <div className="flex flex-wrap gap-2">
-            <Link
-              href="/dashboard/mock/listening"
-              className="inline-flex h-9 items-center justify-center rounded-lg bg-[#EA580C] px-3.5 text-sm font-semibold text-white transition hover:bg-[#C2410C]"
-            >
-              Resume Test
-            </Link>
-            <button
-              type="button"
-              className="inline-flex h-9 items-center justify-center rounded-lg border border-[#EA580C] bg-white px-3.5 text-sm font-semibold text-[#EA580C] transition hover:bg-[#FFF7ED]"
-            >
-              Start Fresh
-            </button>
+        ) : null}
+
+        {activeId ? (
+          <div className="flex flex-col gap-3 rounded-xl border border-[#FDBA74] bg-[#FFF7ED] px-4 py-3 sm:flex-row sm:items-center sm:justify-between ui-fade-up">
+            <p className="inline-flex items-start gap-2 text-sm text-[#141B2B]">
+              <WarnIcon />
+              Your previous test was interrupted. Your answers have been saved.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={resume}
+                className="inline-flex h-9 items-center justify-center rounded-lg bg-[#EA580C] px-3.5 text-sm font-semibold text-white transition hover:bg-[#C2410C]"
+              >
+                Resume Test
+              </button>
+              <button
+                type="button"
+                disabled={starting}
+                onClick={() => void startFresh()}
+                className="inline-flex h-9 items-center justify-center rounded-lg border border-[#EA580C] bg-white px-3.5 text-sm font-semibold text-[#EA580C] transition hover:bg-[#FFF7ED] disabled:opacity-60"
+              >
+                Start Fresh
+              </button>
+            </div>
           </div>
-        </div>
+        ) : null}
 
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.95fr)_minmax(0,0.85fr)]">
           <section className="rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-[0_8px_24px_-18px_rgba(15,23,42,0.12)] ui-fade-up">
@@ -225,12 +302,18 @@ export function MockFull() {
         </section>
 
         {ready ? (
-          <Link
-            href="/dashboard/mock/listening"
-            className="inline-flex h-12 w-full items-center justify-center rounded-xl bg-[#2b5ce6] text-sm font-semibold text-white shadow-sm transition hover:bg-[#244FE6]"
+          <button
+            type="button"
+            disabled={starting}
+            onClick={() => void (activeId ? resume() : startFresh())}
+            className="inline-flex h-12 w-full items-center justify-center rounded-xl bg-[#2b5ce6] text-sm font-semibold text-white shadow-sm transition hover:bg-[#244FE6] disabled:opacity-60"
           >
-            Start Mock Test
-          </Link>
+            {starting
+              ? "Starting…"
+              : activeId
+                ? "Resume Mock Test"
+                : "Start Mock Test"}
+          </button>
         ) : (
           <button
             type="button"

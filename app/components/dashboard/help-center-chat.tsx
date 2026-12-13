@@ -50,30 +50,18 @@ const QUICK_HELP = [
   },
 ] as const;
 
+function nowLabel() {
+  return new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+}
+
 const INITIAL: ChatMsg[] = [
   {
     id: "1",
     role: "ayra",
     text: "Hi! I'm Ayra, your Linguatude AI assistant. How can I help you today?",
-    time: "8:41 AM",
-  },
-  {
-    id: "2",
-    role: "user",
-    text: "I need help with speaking practice.",
-    time: "9:42 AM",
-  },
-  {
-    id: "3",
-    role: "ayra",
-    text: "Great! I can help with fluency tips, sample questions, or a short practice conversation. What would you like to start with?",
-    time: "9:42 AM",
+    time: "Just now",
   },
 ];
-
-function nowLabel() {
-  return new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-}
 
 const QUICK_HELP_KEY = "linguatude-ayra-quick-help-open";
 
@@ -81,6 +69,7 @@ export function HelpCenterChat() {
   const [messages, setMessages] = useState<ChatMsg[]>(INITIAL);
   const [draft, setDraft] = useState("");
   const [quickHelpOpen, setQuickHelpOpen] = useState(true);
+  const [sending, setSending] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -106,33 +95,68 @@ export function HelpCenterChat() {
     }
   }
 
-  function send(text: string) {
+  async function send(text: string) {
     const trimmed = text.trim();
-    if (!trimmed) return;
+    if (!trimmed || sending) return;
     const userMsg: ChatMsg = {
       id: `u-${Date.now()}`,
       role: "user",
       text: trimmed,
       time: nowLabel(),
     };
-    setMessages((prev) => [...prev, userMsg]);
+    const nextHistory = [...messages, userMsg];
+    setMessages(nextHistory);
     setDraft("");
-    window.setTimeout(() => {
+    setSending(true);
+    try {
+      const { askAyra } = await import("@/lib/ayra");
+      const { readDashboardExam } = await import(
+        "@/app/components/dashboard/use-dashboard-exam"
+      );
+      const exam = readDashboardExam();
+      const examId = exam === "pte" ? "pte" : "ielts_ac";
+      const history = nextHistory
+        .filter((m) => m.id !== "1") // skip greeting
+        .map((m) => ({
+          role: (m.role === "ayra" ? "assistant" : "user") as
+            | "assistant"
+            | "user",
+          text: m.text,
+        }));
+      // Keep last 12 like mobile
+      const clipped = history.slice(-12);
+      const { reply } = await askAyra(clipped, examId);
       setMessages((prev) => [
         ...prev,
         {
           id: `a-${Date.now()}`,
           role: "ayra",
-          text: "Thanks for sharing that! Here's a helpful tip: practise out loud for 5–10 minutes daily, focus on clear pronunciation, and don't worry about small pauses. Want a sample question next?",
+          text: reply,
           time: nowLabel(),
         },
       ]);
-    }, 650);
+    } catch (err) {
+      const textMsg =
+        err instanceof Error
+          ? err.message
+          : "Sorry, I can't answer right now. Please try again.";
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `a-${Date.now()}`,
+          role: "ayra",
+          text: textMsg,
+          time: nowLabel(),
+        },
+      ]);
+    } finally {
+      setSending(false);
+    }
   }
 
   function onSubmit(e: FormEvent) {
     e.preventDefault();
-    send(draft);
+    void send(draft);
   }
 
   return (
@@ -221,7 +245,7 @@ export function HelpCenterChat() {
                 <button
                   key={s.label}
                   type="button"
-                  onClick={() => send(s.label)}
+                  onClick={() => void send(s.label)}
                   className="inline-flex max-w-full items-center gap-1 rounded-full bg-[#EFF6FF] px-2.5 py-1.5 text-[0.6875rem] font-semibold leading-tight text-[#2b5ce6] transition hover:bg-[#DBEAFE]"
                 >
                   <Image src={s.icon} alt="" width={12} height={12} className="size-3 shrink-0" />
@@ -309,7 +333,7 @@ export function HelpCenterChat() {
                 <button
                   key={item.title}
                   type="button"
-                  onClick={() => send(item.prompt)}
+                  onClick={() => void send(item.prompt)}
                   className="flex w-full items-center gap-3 rounded-2xl bg-white px-3.5 py-3 text-left shadow-[0_8px_20px_-16px_rgba(15,23,42,0.25)] transition hover:shadow-md"
                 >
                   <span

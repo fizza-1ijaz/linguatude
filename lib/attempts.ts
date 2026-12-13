@@ -5,8 +5,10 @@ import {
   setDoc,
   type Unsubscribe,
 } from "firebase/firestore";
-import { auth, db } from "@/lib/firebase";
+import { ref, uploadBytes } from "firebase/storage";
+import { auth, db, storage } from "@/lib/firebase";
 import {
+  callIssueAudioPlayToken,
   callScoreTextAttempt,
   callScoreWritingAttempt,
 } from "@/lib/functions-learning";
@@ -91,14 +93,70 @@ export async function submitAndScoreWriting(input: {
   examId: string;
   itemId: string;
   mode?: string;
+  sessionId?: string;
   response: Record<string, unknown>;
 }): Promise<string> {
   const attemptId = await createAttempt({
     examId: input.examId,
     itemId: input.itemId,
     mode: input.mode ?? "practice",
+    sessionId: input.sessionId,
     response: input.response,
   });
   await callScoreWritingAttempt(attemptId);
   return attemptId;
+}
+
+/**
+ * Speaking: create empty attempt, then upload WAV/webm to
+ * `audio/{uid}/{attemptId}.*`. Client does NOT patch the attempt —
+ * `onAudioUploaded` queues scoring (mobile parity).
+ */
+export async function createSpeakingAttempt(input: {
+  examId: string;
+  itemId: string;
+  mode?: string;
+  sessionId?: string;
+}): Promise<string> {
+  if (input.mode === "diagnostic") {
+    throw new Error("Use diagnostic submitSpeaking for diagnostic mode.");
+  }
+  return createAttempt({
+    examId: input.examId,
+    itemId: input.itemId,
+    mode: input.mode ?? "practice",
+    sessionId: input.sessionId,
+    response: {},
+  });
+}
+
+export async function uploadSpeakingAudioForAttempt(
+  attemptId: string,
+  blob: Blob,
+): Promise<string> {
+  const user = auth.currentUser;
+  if (!user) throw new Error("You must be signed in.");
+  const ext = blob.type.includes("wav") ? "wav" : "webm";
+  const path = `audio/${user.uid}/${attemptId}.${ext}`;
+  await uploadBytes(ref(storage, path), blob, {
+    contentType: blob.type || `audio/${ext}`,
+  });
+  return path;
+}
+
+export async function issueSpeakingPromptAudio(attemptId: string): Promise<{
+  url: string;
+  expiresInSeconds: number;
+} | null> {
+  try {
+    const data = await callIssueAudioPlayToken(attemptId);
+    if (!data.url) return null;
+    return {
+      url: data.url,
+      expiresInSeconds: data.expiresInSeconds ?? 60,
+    };
+  } catch (err) {
+    console.warn("issueSpeakingPromptAudio:", err);
+    return null;
+  }
 }

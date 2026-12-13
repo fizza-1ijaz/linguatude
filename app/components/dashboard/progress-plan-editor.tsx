@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 import { DashboardShell } from "@/app/components/dashboard/dashboard-shell";
 import {
   BackToProgress,
@@ -9,23 +10,74 @@ import {
   ProgressPageHeader,
   PteBadge,
 } from "@/app/components/dashboard/progress-shared";
+import { useDashboardExam } from "@/app/components/dashboard/use-dashboard-exam";
+import { toDashboardExamId } from "@/lib/exam-ids";
+import { getStudyPlan, savePlanSettings } from "@/lib/plan";
 
 const GOALS = [15, 30, 45, 60] as const;
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
+/** Monday = 0 … Sunday = 6 (mobile parity). */
+const DAY_INDEX: Record<(typeof DAYS)[number], number> = {
+  Mon: 0,
+  Tue: 1,
+  Wed: 2,
+  Thu: 3,
+  Fri: 4,
+  Sat: 5,
+  Sun: 6,
+};
 
-const FOCUS = [
-  { key: "W", label: "Higher", color: "#EA580C", filled: 2 },
-  { key: "S", label: "Higher", color: "#EA580C", filled: 2 },
-  { key: "L", label: "Medium", color: "#2563EB", filled: 2 },
-  { key: "R", label: "Lower", color: "#16A34A", filled: 1 },
+const FOCUS_OPTIONS = [
+  { key: "auto", label: "Auto" },
+  { key: "listening", label: "Listening" },
+  { key: "reading", label: "Reading" },
+  { key: "writing", label: "Writing" },
+  { key: "speaking", label: "Speaking" },
 ] as const;
 
 export function ProgressPlanEditor() {
+  const router = useRouter();
+  const exam = useDashboardExam();
+  const examId = toDashboardExamId(exam);
   const [goal, setGoal] = useState(30);
   const [studyDays, setStudyDays] = useState<Set<string>>(
-    () => new Set(["Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]),
+    () => new Set(["Mon", "Tue", "Wed", "Thu", "Fri"]),
   );
-  const [mockDay, setMockDay] = useState("Sat");
+  const [focus, setFocus] = useState<string>("auto");
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      setLoading(true);
+      try {
+        const plan = await getStudyPlan(examId);
+        if (cancelled || !plan) return;
+        if (
+          typeof plan.dailyMinutes === "number" &&
+          (GOALS as readonly number[]).includes(plan.dailyMinutes)
+        ) {
+          setGoal(plan.dailyMinutes);
+        }
+        if (plan.studyDays?.length) {
+          const names = plan.studyDays
+            .map((i) => DAYS[i])
+            .filter((d): d is (typeof DAYS)[number] => Boolean(d));
+          if (names.length) setStudyDays(new Set(names));
+        }
+        if (plan.focusPreference) setFocus(plan.focusPreference);
+      } catch {
+        /* keep defaults */
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [examId]);
 
   function toggleDay(day: string) {
     setStudyDays((prev) => {
@@ -34,6 +86,37 @@ export function ProgressPlanEditor() {
       else next.add(day);
       return next;
     });
+    setError(null);
+  }
+
+  async function handleSave() {
+    if (saving) return;
+    if (studyDays.size === 0) {
+      setError("Choose at least one study day.");
+      return;
+    }
+    setSaving(true);
+    setError(null);
+    try {
+      const days = [...studyDays]
+        .map((d) => DAY_INDEX[d as (typeof DAYS)[number]])
+        .filter((n) => typeof n === "number")
+        .sort((a, b) => a - b);
+      await savePlanSettings({
+        examId,
+        dailyMinutes: goal,
+        studyDays: days,
+        focus,
+      });
+      router.push("/dashboard/progress/plan");
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Could not save your plan. Please try again.",
+      );
+      setSaving(false);
+    }
   }
 
   return (
@@ -56,7 +139,10 @@ export function ProgressPlanEditor() {
           badge={false}
         />
 
-        {/* Daily goal */}
+        {loading ? (
+          <p className="text-sm text-[#64748B]">Loading your plan…</p>
+        ) : null}
+
         <section className="rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-sm sm:p-6">
           <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
             <div>
@@ -111,7 +197,6 @@ export function ProgressPlanEditor() {
           </p>
         </section>
 
-        {/* Study days */}
         <section className="rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-sm sm:p-6">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
             <div>
@@ -163,93 +248,41 @@ export function ProgressPlanEditor() {
           </div>
         </section>
 
-        {/* Mock day */}
         <section className="rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-sm sm:p-6">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
             <div>
-              <h3 className="text-lg font-bold text-[#141B2B]">Mock day</h3>
+              <h3 className="text-lg font-bold text-[#141B2B]">Focus preference</h3>
               <p className="mt-1 text-sm text-[#64748B]">
-                Pick the day you&apos;d like to take your weekly Quick Mock Test.
+                Auto adapts from your gaps; or pin a skill temporarily.
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
-              {DAYS.map((day) => {
-                const selected = mockDay === day;
+              {FOCUS_OPTIONS.map((opt) => {
+                const selected = focus === opt.key;
                 return (
                   <button
-                    key={day}
+                    key={opt.key}
                     type="button"
-                    onClick={() => setMockDay(day)}
-                    className={`min-w-[3rem] rounded-xl px-3 py-2.5 text-sm font-bold transition ${
+                    onClick={() => setFocus(opt.key)}
+                    className={`min-w-[4.5rem] rounded-xl px-3 py-2.5 text-sm font-bold transition ${
                       selected
                         ? "border-2 border-[#2b5ce6] bg-white text-[#2b5ce6]"
                         : "border border-[#E2E8F0] bg-white text-[#141B2B] hover:border-[#CBD5E1]"
                     }`}
                   >
-                    {day}
+                    {opt.label}
                   </button>
                 );
               })}
             </div>
           </div>
-          <div className="mt-5 flex items-start gap-2.5 rounded-xl bg-[#FFF4E6] px-3.5 py-3 text-sm text-[#9A3412]">
-            <StarIcon />
-            <p>
-              Saturday is recommended by default, but you can choose any study day.
-            </p>
-          </div>
         </section>
 
-        {/* Focus split */}
-        <section className="rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-sm sm:p-6">
-          <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between lg:gap-10">
-            <div className="max-w-md shrink-0">
-              <h3 className="text-lg font-bold text-[#141B2B]">
-                Focus split{" "}
-                <span className="text-sm font-normal text-[#94A3B8]">
-                  (auto from DHA gaps)
-                </span>
-              </h3>
-              <p className="mt-2 text-sm leading-6 text-[#64748B]">
-                Linguatude adapts your focus each week based on your performance and
-                target gaps.
-              </p>
-              <p className="mt-4 inline-flex items-center gap-2 text-sm text-[#64748B]">
-                <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-[#2b5ce6] text-[0.625rem] font-bold text-white">
-                  i
-                </span>
-                This is an adaptive output, not a manual setting.
-              </p>
-            </div>
-
-            <div className="flex w-full max-w-md flex-1 items-stretch justify-end">
-              {FOCUS.map((f, i) => (
-                <div
-                  key={f.key}
-                  className={`flex flex-1 flex-col items-center gap-2.5 px-3 py-1 sm:px-5 ${
-                    i > 0 ? "border-l border-[#E2E8F0]" : ""
-                  }`}
-                >
-                  <p className="text-sm font-bold text-[#141B2B]">{f.key}</p>
-                  <div className="flex items-center gap-1">
-                    {[0, 1, 2].map((level) => (
-                      <span
-                        key={level}
-                        className="size-3 rounded-[3px] sm:size-3.5"
-                        style={{
-                          background: level < f.filled ? f.color : "#E2E8F0",
-                        }}
-                      />
-                    ))}
-                  </div>
-                  <p className="text-xs font-bold" style={{ color: f.color }}>
-                    {f.label}
-                  </p>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
+        {error ? (
+          <p className="rounded-xl border border-red-200 bg-[#FEF2F2] px-4 py-3 text-sm text-red-700">
+            {error}
+          </p>
+        ) : null}
 
         <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:justify-end">
           <p className="text-xs text-[#94A3B8] sm:mr-auto">
@@ -261,12 +294,14 @@ export function ProgressPlanEditor() {
           >
             Cancel
           </Link>
-          <Link
-            href="/dashboard/progress/plan"
-            className="inline-flex h-11 items-center justify-center rounded-xl bg-[#2b5ce6] px-5 text-sm font-semibold text-white transition hover:bg-[#244FE6]"
+          <button
+            type="button"
+            disabled={saving || loading}
+            onClick={() => void handleSave()}
+            className="inline-flex h-11 items-center justify-center rounded-xl bg-[#2b5ce6] px-5 text-sm font-semibold text-white transition hover:bg-[#244FE6] disabled:opacity-60"
           >
-            Save Plan
-          </Link>
+            {saving ? "Saving…" : "Save Plan"}
+          </button>
         </div>
       </div>
     </DashboardShell>
@@ -275,17 +310,28 @@ export function ProgressPlanEditor() {
 
 function CalCheckIcon() {
   return (
-    <svg viewBox="0 0 16 16" className="mt-0.5 size-4 shrink-0 text-[#2b5ce6]" fill="none" aria-hidden>
-      <rect x="2.5" y="3.5" width="11" height="10" rx="1.5" stroke="currentColor" strokeWidth="1.3" />
-      <path d="M2.5 7h11M5.5 2.5v2M10.5 2.5v2M6 10.5l1.5 1.5 3-3" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
-
-function StarIcon() {
-  return (
-    <svg viewBox="0 0 16 16" className="mt-0.5 size-4 shrink-0 text-[#EA580C]" fill="none" aria-hidden>
-      <path d="m8 2.5 1.5 3.1 3.4.5-2.45 2.4.6 3.4L8 10.3l-3.05 1.6.6-3.4L3.1 6.1l3.4-.5L8 2.5Z" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" />
+    <svg
+      viewBox="0 0 16 16"
+      className="mt-0.5 size-4 shrink-0 text-[#2b5ce6]"
+      fill="none"
+      aria-hidden
+    >
+      <rect
+        x="2.5"
+        y="3.5"
+        width="11"
+        height="10"
+        rx="1.5"
+        stroke="currentColor"
+        strokeWidth="1.3"
+      />
+      <path
+        d="M2.5 7h11M5.5 2.5v2M10.5 2.5v2M6 10.5l1.5 1.5 3-3"
+        stroke="currentColor"
+        strokeWidth="1.3"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
     </svg>
   );
 }

@@ -1,32 +1,87 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { DashboardShell } from "@/app/components/dashboard/dashboard-shell";
 import {
   AccountHeaderRight,
   BackToAccount,
   Toggle,
 } from "@/app/components/dashboard/account-shared";
+import {
+  defaultNotificationPrefs,
+  getNotificationPrefs,
+  saveNotificationPrefs,
+  type NotificationPrefs,
+} from "@/lib/notifications";
+
+const PREFERRED_OPTIONS = ["07:00", "08:00", "09:00", "18:00", "19:00"] as const;
+const QUIET_FROM = ["21:00", "22:00", "23:00"] as const;
+const QUIET_UNTIL = ["07:00", "08:00", "09:00"] as const;
+
+function label12(hhmm: string): string {
+  const [hStr, mStr] = hhmm.split(":");
+  let h = Number(hStr);
+  const m = mStr ?? "00";
+  if (!Number.isFinite(h)) return hhmm;
+  const suffix = h >= 12 ? "PM" : "AM";
+  h = h % 12;
+  if (h === 0) h = 12;
+  return `${String(h).padStart(2, "0")}:${m} ${suffix}`;
+}
 
 export function AccountNotifications() {
-  const [daily, setDaily] = useState(true);
-  const [streak, setStreak] = useState(true);
-  const [mock, setMock] = useState(true);
-  const [news, setNews] = useState(false);
-  const [quiet, setQuiet] = useState(true);
-  const [time, setTime] = useState("08:00 AM");
-  const [from, setFrom] = useState("10:00 PM");
-  const [until, setUntil] = useState("08:00 AM");
+  const [prefs, setPrefs] = useState<NotificationPrefs>(defaultNotificationPrefs);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const next = await getNotificationPrefs();
+        if (!cancelled) setPrefs(next);
+      } catch {
+        /* defaults already set */
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  function patch(partial: Partial<NotificationPrefs>) {
+    setPrefs((prev) => ({ ...prev, ...partial }));
+    setMessage(null);
+    setError(null);
+  }
 
   function reset() {
-    setDaily(true);
-    setStreak(true);
-    setMock(true);
-    setNews(false);
-    setQuiet(true);
-    setTime("08:00 AM");
-    setFrom("10:00 PM");
-    setUntil("08:00 AM");
+    setPrefs({ ...defaultNotificationPrefs });
+    setMessage(null);
+    setError(null);
+  }
+
+  async function save() {
+    if (saving) return;
+    setSaving(true);
+    setMessage(null);
+    setError(null);
+    try {
+      await saveNotificationPrefs(prefs);
+      setMessage("Notification preferences saved.");
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Could not save preferences. Please try again.",
+      );
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
@@ -38,6 +93,10 @@ export function AccountNotifications() {
       headerRight={<AccountHeaderRight />}
     >
       <div className="flex w-full flex-col gap-5 pb-10">
+        {loading ? (
+          <p className="text-sm text-[#64748B]">Loading preferences…</p>
+        ) : null}
+
         <section className="overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white shadow-sm">
           <PrefRow
             iconBg="bg-[#EDE9FE]"
@@ -45,19 +104,21 @@ export function AccountNotifications() {
             Icon={BellPrefIcon}
             title="Daily reminder"
             description="Get a reminder to complete your daily goal."
-            on={daily}
-            onChange={setDaily}
+            on={prefs.daily}
+            onChange={(v) => patch({ daily: v })}
           >
-            {daily ? (
+            {prefs.daily ? (
               <div className="mt-3 flex items-center justify-between gap-3 rounded-xl bg-[#F1F5F9] px-3 py-2.5">
                 <span className="text-sm text-[#64748B]">Preferred time</span>
                 <select
-                  value={time}
-                  onChange={(e) => setTime(e.target.value)}
+                  value={prefs.preferredTime}
+                  onChange={(e) => patch({ preferredTime: e.target.value })}
                   className="rounded-lg border border-[#E2E8F0] bg-white px-2.5 py-1.5 text-sm font-semibold text-[#141B2B]"
                 >
-                  {["07:00 AM", "08:00 AM", "09:00 AM", "06:00 PM"].map((t) => (
-                    <option key={t}>{t}</option>
+                  {PREFERRED_OPTIONS.map((t) => (
+                    <option key={t} value={t}>
+                      {label12(t)}
+                    </option>
                   ))}
                 </select>
               </div>
@@ -69,8 +130,8 @@ export function AccountNotifications() {
             Icon={BoltIcon}
             title="Streak at risk"
             description="Get notified when your streak is at risk."
-            on={streak}
-            onChange={setStreak}
+            on={prefs.streak}
+            onChange={(v) => patch({ streak: v })}
           />
           <PrefRow
             iconBg="bg-[#DBEAFE]"
@@ -78,8 +139,8 @@ export function AccountNotifications() {
             Icon={DocIcon}
             title="Mock results ready"
             description="Get notified when your mock test results are ready."
-            on={mock}
-            onChange={setMock}
+            on={prefs.mock}
+            onChange={(v) => patch({ mock: v })}
           />
           <PrefRow
             iconBg="bg-[#FFEDD5]"
@@ -87,8 +148,8 @@ export function AccountNotifications() {
             Icon={MegaIcon}
             title="Product news"
             description="Receive important updates and new features."
-            on={news}
-            onChange={setNews}
+            on={prefs.product}
+            onChange={(v) => patch({ product: v })}
             last
           />
         </section>
@@ -106,31 +167,39 @@ export function AccountNotifications() {
                     Pause non-essential notifications during quiet hours.
                   </p>
                 </div>
-                <Toggle on={quiet} onChange={setQuiet} label="Quiet hours" />
+                <Toggle
+                  on={prefs.quiet}
+                  onChange={(v) => patch({ quiet: v })}
+                  label="Quiet hours"
+                />
               </div>
-              {quiet ? (
+              {prefs.quiet ? (
                 <div className="mt-3 flex flex-wrap items-center gap-3 rounded-xl bg-[#F1F5F9] px-3 py-2.5">
                   <label className="inline-flex items-center gap-2 text-sm text-[#64748B]">
                     From
                     <select
-                      value={from}
-                      onChange={(e) => setFrom(e.target.value)}
+                      value={prefs.quietFrom}
+                      onChange={(e) => patch({ quietFrom: e.target.value })}
                       className="rounded-lg border border-[#E2E8F0] bg-white px-2.5 py-1.5 text-sm font-semibold text-[#141B2B]"
                     >
-                      {["9:00 PM", "10:00 PM", "11:00 PM"].map((t) => (
-                        <option key={t}>{t}</option>
+                      {QUIET_FROM.map((t) => (
+                        <option key={t} value={t}>
+                          {label12(t)}
+                        </option>
                       ))}
                     </select>
                   </label>
                   <label className="inline-flex items-center gap-2 text-sm text-[#64748B]">
                     Until
                     <select
-                      value={until}
-                      onChange={(e) => setUntil(e.target.value)}
+                      value={prefs.quietUntil}
+                      onChange={(e) => patch({ quietUntil: e.target.value })}
                       className="rounded-lg border border-[#E2E8F0] bg-white px-2.5 py-1.5 text-sm font-semibold text-[#141B2B]"
                     >
-                      {["07:00 AM", "08:00 AM", "09:00 AM"].map((t) => (
-                        <option key={t}>{t}</option>
+                      {QUIET_UNTIL.map((t) => (
+                        <option key={t} value={t}>
+                          {label12(t)}
+                        </option>
                       ))}
                     </select>
                   </label>
@@ -140,19 +209,33 @@ export function AccountNotifications() {
           </div>
         </section>
 
+        {message ? (
+          <p className="rounded-xl border border-[#BBF7D0] bg-[#F0FDF4] px-4 py-3 text-sm text-[#166534]">
+            {message}
+          </p>
+        ) : null}
+        {error ? (
+          <p className="rounded-xl border border-red-200 bg-[#FEF2F2] px-4 py-3 text-sm text-red-700">
+            {error}
+          </p>
+        ) : null}
+
         <div className="flex flex-wrap justify-end gap-3">
           <button
             type="button"
             onClick={reset}
-            className="inline-flex h-11 items-center justify-center rounded-xl border border-[#2b5ce6] bg-white px-5 text-sm font-semibold text-[#2b5ce6] transition hover:bg-[#EEF2FF]"
+            disabled={saving}
+            className="inline-flex h-11 items-center justify-center rounded-xl border border-[#2b5ce6] bg-white px-5 text-sm font-semibold text-[#2b5ce6] transition hover:bg-[#EEF2FF] disabled:opacity-60"
           >
             Reset to defaults
           </button>
           <button
             type="button"
-            className="inline-flex h-11 items-center justify-center rounded-xl bg-[#2b5ce6] px-5 text-sm font-bold text-white transition hover:bg-[#244FE6]"
+            onClick={() => void save()}
+            disabled={saving || loading}
+            className="inline-flex h-11 items-center justify-center rounded-xl bg-[#2b5ce6] px-5 text-sm font-bold text-white transition hover:bg-[#244FE6] disabled:opacity-60"
           >
-            Save Changes
+            {saving ? "Saving…" : "Save Changes"}
           </button>
         </div>
       </div>
@@ -184,7 +267,9 @@ function PrefRow({
   return (
     <div className={`px-4 py-4 sm:px-5 ${last ? "" : "border-b border-[#E2E8F0]"}`}>
       <div className="flex items-start gap-3">
-        <span className={`flex size-10 shrink-0 items-center justify-center rounded-full ${iconBg} ${iconColor}`}>
+        <span
+          className={`flex size-10 shrink-0 items-center justify-center rounded-full ${iconBg} ${iconColor}`}
+        >
           <Icon />
         </span>
         <div className="min-w-0 flex-1">
@@ -205,7 +290,11 @@ function PrefRow({
 function BellPrefIcon() {
   return (
     <svg viewBox="0 0 16 16" className="size-4" fill="none" aria-hidden>
-      <path d="M8 2.2a3.5 3.5 0 0 0-3.5 3.5v1.6c0 .5-.15.9-.45 1.3L3.5 10h9l-.55-1.4c-.3-.4-.45-.8-.45-1.3V5.7A3.5 3.5 0 0 0 8 2.2Z" stroke="currentColor" strokeWidth="1.3" />
+      <path
+        d="M8 2.2a3.5 3.5 0 0 0-3.5 3.5v1.6c0 .5-.15.9-.45 1.3L3.5 10h9l-.55-1.4c-.3-.4-.45-.8-.45-1.3V5.7A3.5 3.5 0 0 0 8 2.2Z"
+        stroke="currentColor"
+        strokeWidth="1.3"
+      />
     </svg>
   );
 }
@@ -213,7 +302,12 @@ function BellPrefIcon() {
 function BoltIcon() {
   return (
     <svg viewBox="0 0 16 16" className="size-4" fill="none" aria-hidden>
-      <path d="M9 2.5 5 9h3l-1 4.5L13 7H9.5L11 2.5H9Z" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" />
+      <path
+        d="M9 2.5 5 9h3l-1 4.5L13 7H9.5L11 2.5H9Z"
+        stroke="currentColor"
+        strokeWidth="1.3"
+        strokeLinejoin="round"
+      />
     </svg>
   );
 }
@@ -221,7 +315,12 @@ function BoltIcon() {
 function DocIcon() {
   return (
     <svg viewBox="0 0 16 16" className="size-4" fill="none" aria-hidden>
-      <path d="M4.5 2.5h5L12 5.5V13a1 1 0 0 1-1 1H4.5a1 1 0 0 1-1-1V3.5a1 1 0 0 1 1-1Z" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" />
+      <path
+        d="M4.5 2.5h5L12 5.5V13a1 1 0 0 1-1 1H4.5a1 1 0 0 1-1-1V3.5a1 1 0 0 1 1-1Z"
+        stroke="currentColor"
+        strokeWidth="1.3"
+        strokeLinejoin="round"
+      />
     </svg>
   );
 }
@@ -229,8 +328,18 @@ function DocIcon() {
 function MegaIcon() {
   return (
     <svg viewBox="0 0 16 16" className="size-4" fill="none" aria-hidden>
-      <path d="M3.5 6.5v3h2l5 2.5V4L5.5 6.5h-2Z" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" />
-      <path d="M5.5 9.5v2.5l1.5-.8" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
+      <path
+        d="M3.5 6.5v3h2l5 2.5V4L5.5 6.5h-2Z"
+        stroke="currentColor"
+        strokeWidth="1.3"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M5.5 9.5v2.5l1.5-.8"
+        stroke="currentColor"
+        strokeWidth="1.3"
+        strokeLinecap="round"
+      />
     </svg>
   );
 }
@@ -238,7 +347,12 @@ function MegaIcon() {
 function MoonIcon() {
   return (
     <svg viewBox="0 0 16 16" className="size-4" fill="none" aria-hidden>
-      <path d="M12.5 9.2A5 5 0 0 1 6.8 3.5 5.2 5.2 0 1 0 12.5 9.2Z" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" />
+      <path
+        d="M12.5 9.2A5 5 0 0 1 6.8 3.5 5.2 5.2 0 1 0 12.5 9.2Z"
+        stroke="currentColor"
+        strokeWidth="1.3"
+        strokeLinejoin="round"
+      />
     </svg>
   );
 }

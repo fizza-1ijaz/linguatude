@@ -1,46 +1,60 @@
 # Live Cloud Functions audit (project `linguatude`)
 
-Verified via Firebase CLI after reauth (`firebase functions:list --project linguatude`) on **21 Nov 2026**.
+Region for callables: **`us-central1`**. Web and mobile share the same backends.
 
-All callables / triggers below are in **`us-central1`**, Node.js 22.
+## Auth
 
-## Auth (web wired)
+| Function | Web |
+|----------|-----|
+| `sendVerificationEmail` | `lib/functions-auth.ts` |
+| `verifyEmailCode` | `lib/functions-auth.ts` |
+| `sendPasswordReset` | `lib/functions-auth.ts` |
+| `deleteAccount` | `lib/functions-learning.ts` → Account → Privacy |
+| `requestDataExport` | `lib/functions-learning.ts` → Account → Privacy |
+| `onUserCreate` | server only |
 
-| Function | Kind | Web client |
-|----------|------|------------|
-| `sendVerificationEmail` | callable | `lib/functions-auth.ts` |
-| `verifyEmailCode` | callable | `lib/functions-auth.ts` |
-| `sendPasswordReset` | callable | `lib/functions-auth.ts` |
-| `onUserCreate` | Auth trigger v1 | server only |
+## Devices
 
-## Diagnostic (web wired)
+| Function | Web |
+|----------|-----|
+| `registerDevice` | `lib/devices.ts` (on sign-in via `auth-provider`) |
+| `removeDevice` | Account → Devices |
 
-| Function | Kind | Web client |
-|----------|------|------------|
-| `startDiagnostic` | callable | `lib/functions-diagnostic.ts` |
-| `finalizeDiagnostic` | callable | `lib/functions-diagnostic.ts` |
-| `skipDiagnostic` | callable | `lib/functions-diagnostic.ts` |
-| `getDiagnosticAudio` | callable | `lib/functions-diagnostic.ts` |
-| `prepareDiagnostic` | Firestore create trigger | server only |
-| `getNextItems` | callable | `lib/functions-diagnostic.ts` + `lib/items.ts` |
+## Diagnostic
 
-## Learning / entitlements (deployed live; web wrappers added)
+| Function | Web |
+|----------|-----|
+| `startDiagnostic` / `finalizeDiagnostic` / `skipDiagnostic` / `getDiagnosticAudio` | `lib/functions-diagnostic.ts` |
+| `prepareDiagnostic` | server only |
 
-| Function | Kind | Web client |
-|----------|------|------------|
-| `ensureEntitlement` | callable | `lib/functions-learning.ts` → used from onboarding + Account |
-| `debugSetEntitlement` | callable (admin) | wrapper only — not in learner UI |
-| `scoreTextAttempt` | callable | `lib/attempts.ts` |
-| `scoreWritingAttempt` | callable | `lib/attempts.ts` → Writing Task 1 submit |
-| `issueAudioPlayToken` | callable | `lib/functions-learning.ts` |
-| `onWorkspaceCreate` | Firestore create | server only (Free entitlement seed) |
-| `onAudioUploaded` | Storage finalize | server only |
-| `scoreAudioWorker` | Firestore update | server only |
-| `updateAggregates` | Firestore update | server only |
-| `updateAggregatesOnCreate` | Firestore create | server only |
+## Learning / practice
+
+| Function | Web |
+|----------|-----|
+| `ensureEntitlement` | `lib/entitlements.ts` |
+| `getNextItems` | `lib/items.ts` |
+| `getQuestionAudio` / `issueItemAudio` | `lib/items.ts` |
+| `scoreTextAttempt` / `scoreWritingAttempt` | `lib/attempts.ts` |
+| `issueAudioPlayToken` | `lib/attempts.ts` |
+| `onAudioUploaded` | Storage trigger — speaking upload path `audio/{uid}/{attemptId}.*` |
+| `rebuildPlan` | `lib/plan.ts` → Progress → Plan Editor |
+| `createMockSession` / `advanceMockState` / `finalizeMock` | `lib/mock.ts` → Mock hub / Full mock |
+| `askAyra` | `lib/ayra.ts` → Help Center chat |
+| `verifyPurchase` | **native IAP only** (not used on web) |
+
+## Firestore (client mirrors mobile)
+
+| Path / field | Web |
+|--------------|-----|
+| `users/{uid}.notificationPrefs` | `lib/notifications.ts` → Account → Notifications |
+| `users/{uid}/aggregates/{examId}` | `lib/aggregates.ts` → Progress dashboard (“Not enough data” rule) |
+| `users/{uid}/vocab/{cardId}` | `lib/vocab.ts` → Vocabulary drill (SM-2) |
+| `users/{uid}/plans/{examId}` settings | `lib/plan.ts` (then `rebuildPlan`) |
+| `sessions` mock history | `lib/mock.ts` |
+| `users/{uid}/notifications` | inbox bell |
 
 ## Notes
 
-- Local `Linguatude-mob/functions/index.js` is **behind** production (missing entitlement / scoring exports). Do **not** redeploy from that older tree without merging.
-- Mobile Flutter client also does **not** call `ensureEntitlement` / `score*` yet; those backends are live for both clients.
-- App Check: `ensureEntitlement` logs show App Check tokens may be invalid; enforcement is currently disabled so requests still succeed when Auth is valid.
+- Do not redeploy Cloud Functions from a stale local mobile tree.
+- App Check may warn; enforcement is off so Auth-valid requests still succeed.
+- Billing (`verifyPurchase`) stays iOS/Android-only; web uses its own purchase/premium UI.

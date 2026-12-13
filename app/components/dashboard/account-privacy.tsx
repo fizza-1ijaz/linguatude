@@ -9,7 +9,7 @@ import {
   BackToAccount,
   Toggle,
 } from "@/app/components/dashboard/account-shared";
-import { deleteAccount, mapAuthError } from "@/lib/auth";
+import { deleteAccount, mapAuthError, requestDataExport } from "@/lib/auth";
 import { updateUserProfileFields } from "@/lib/user-profile";
 
 export function AccountPrivacy() {
@@ -18,6 +18,8 @@ export function AccountPrivacy() {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [exporting, setExporting] = useState(false);
+  const [exportMessage, setExportMessage] = useState<string | null>(null);
 
   async function handlePersonalised(next: boolean) {
     setPersonalised(next);
@@ -40,6 +42,18 @@ export function AccountPrivacy() {
     } catch (err) {
       setDeleteError(mapAuthError(err));
       setDeleting(false);
+    }
+  }
+
+  async function handleExport() {
+    if (exporting) return;
+    setExporting(true);
+    setExportMessage(null);
+    try {
+      const msg = await requestDataExport();
+      setExportMessage(msg);
+    } finally {
+      setExporting(false);
     }
   }
 
@@ -127,6 +141,33 @@ export function AccountPrivacy() {
           </div>
         </section>
 
+        <section className="rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-sm sm:p-5">
+          <div className="flex items-start gap-3">
+            <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-[#DBEAFE] text-[#2563EB]">
+              <DownloadIcon />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-bold text-[#141B2B]">Download my data</p>
+              <p className="mt-0.5 text-sm text-[#64748B]">
+                We&apos;ll email you a link to download a copy of your learning data.
+              </p>
+              {exportMessage ? (
+                <p className="mt-3 rounded-lg border border-[#BFDBFE] bg-[#EFF6FF] px-3 py-2 text-sm text-[#1E40AF]">
+                  {exportMessage}
+                </p>
+              ) : null}
+              <button
+                type="button"
+                disabled={exporting}
+                onClick={() => void handleExport()}
+                className="mt-4 inline-flex h-11 w-full items-center justify-center rounded-xl border border-[#BFDBFE] bg-[#EEF2FF] text-sm font-semibold text-[#2b5ce6] transition hover:bg-[#DBEAFE] disabled:opacity-60"
+              >
+                {exporting ? "Requesting…" : "Request data export"}
+              </button>
+            </div>
+          </div>
+        </section>
+
         <section className="rounded-2xl border border-[#FECACA] bg-white p-4 shadow-sm sm:p-5">
           <div className="flex items-start gap-3">
             <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-[#FEE2E2] text-[#DC2626]">
@@ -188,6 +229,20 @@ export function AccountPrivacy() {
         </section>
       </div>
     </DashboardShell>
+  );
+}
+
+function DownloadIcon() {
+  return (
+    <svg viewBox="0 0 20 20" className="size-5" fill="none" aria-hidden>
+      <path
+        d="M10 3.5v8M7 9.5l3 3 3-3M4.5 15.5h11"
+        stroke="currentColor"
+        strokeWidth="1.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
   );
 }
 

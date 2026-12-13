@@ -6,8 +6,19 @@ import {
   where,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
-import { parseExamItem, type ExamItem, type McqContent, mcqFromItem } from "@/lib/diagnostic";
-import { callGetNextItems } from "@/lib/functions-diagnostic";
+import {
+  parseExamItem,
+  type ExamItem,
+  type McqContent,
+  mcqFromItem,
+} from "@/lib/diagnostic";
+import {
+  callGetNextItems,
+  callGetQuestionAudio,
+  callIssueItemAudio,
+  functionsErrorCode,
+  functionsErrorMessage,
+} from "@/lib/functions-learning";
 
 /** Active items of one type from `exams/{examId}/items` (public payload only). */
 export async function itemsByType(
@@ -65,15 +76,70 @@ export async function loadPracticeItems(input: {
   return itemsByType(input.examId, input.type, count);
 }
 
+export async function nextPracticeItem(
+  examId: string,
+  type: string,
+): Promise<ExamItem | null> {
+  const items = await loadPracticeItems({ examId, type, count: 1 });
+  return items[0] ?? null;
+}
+
 export async function loadFirstMcq(
   examId: string,
   type: string,
 ): Promise<McqContent | null> {
   try {
-    const items = await loadPracticeItems({ examId, type, count: 1 });
-    return mcqFromItem(items[0] ?? null);
+    const item = await nextPracticeItem(examId, type);
+    return mcqFromItem(item);
   } catch (err) {
     console.warn(`loadFirstMcq(${examId}, ${type}):`, err);
     return null;
+  }
+}
+
+export async function questionAudioUrl(
+  examId: string,
+  itemId: string,
+): Promise<string | null> {
+  try {
+    const data = await callGetQuestionAudio(examId, itemId);
+    return data.url || null;
+  } catch (err) {
+    console.warn("questionAudioUrl:", err);
+    return null;
+  }
+}
+
+export type ItemAudioResult =
+  | { status: "ok"; url: string; expiresInSeconds: number; replayable: boolean }
+  | { status: "alreadyPlayed" | "notReady" | "error" };
+
+export async function issueItemAudio(
+  examId: string,
+  itemId: string,
+): Promise<ItemAudioResult> {
+  try {
+    const data = await callIssueItemAudio(examId, itemId);
+    if (!data.url) return { status: "notReady" };
+    return {
+      status: "ok",
+      url: data.url,
+      expiresInSeconds: data.expiresInSeconds ?? 60,
+      replayable: Boolean(data.replayable),
+    };
+  } catch (err) {
+    const code = functionsErrorCode(err);
+    const msg = functionsErrorMessage(err);
+    if (code.includes("failed-precondition") && msg.includes("only be played once")) {
+      return { status: "alreadyPlayed" };
+    }
+    if (
+      code.includes("not-found") ||
+      code.includes("failed-precondition") ||
+      code.includes("invalid-argument")
+    ) {
+      return { status: "notReady" };
+    }
+    return { status: "error" };
   }
 }

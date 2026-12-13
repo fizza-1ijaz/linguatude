@@ -1,50 +1,92 @@
 "use client";
 
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { DashboardShell } from "@/app/components/dashboard/dashboard-shell";
 import {
   AccountHeaderRight,
   BackToAccount,
 } from "@/app/components/dashboard/account-shared";
+import {
+  DeviceLimitError,
+  getOrCreateLocalDeviceId,
+  listDevices,
+  registerThisDevice,
+  removeDevice,
+  type RegisteredDevice,
+} from "@/lib/devices";
 
-type Device = {
-  id: string;
-  name: string;
-  kind: "phone" | "laptop";
-  lastActive: string;
-  lastActiveLive?: boolean;
-  isCurrent?: boolean;
-  action: "current" | "sign-out" | "remove";
-};
-
-const DEVICES: Device[] = [
-  {
-    id: "1",
-    name: "iPhone 14",
-    kind: "phone",
-    lastActive: "Today, 9:12 AM",
-    lastActiveLive: true,
-    isCurrent: true,
-    action: "current",
-  },
-  {
-    id: "2",
-    name: "MacBook Pro",
-    kind: "laptop",
-    lastActive: "Oct 19, 2026",
-    action: "sign-out",
-  },
-  {
-    id: "3",
-    name: "Samsung Galaxy S22",
-    kind: "phone",
-    lastActive: "Oct 15, 2026",
-    action: "remove",
-  },
-];
+function formatActive(d: Date | null) {
+  if (!d) return "Unknown";
+  const now = new Date();
+  const sameDay =
+    d.getFullYear() === now.getFullYear() &&
+    d.getMonth() === now.getMonth() &&
+    d.getDate() === now.getDate();
+  if (sameDay) {
+    return `Today, ${d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
+  }
+  return d.toLocaleDateString(undefined, {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+}
 
 export function AccountDevices() {
-  const registered = DEVICES.length;
+  const router = useRouter();
+  const [devices, setDevices] = useState<RegisteredDevice[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const currentId = getOrCreateLocalDeviceId();
   const max = 3;
+
+  async function refresh() {
+    setLoading(true);
+    setError(null);
+    try {
+      try {
+        await registerThisDevice();
+      } catch (err) {
+        if (err instanceof DeviceLimitError) {
+          setDevices(err.devices);
+          setError("You already have 3 devices. Remove one to use this browser.");
+          setLoading(false);
+          return;
+        }
+      }
+      setDevices(await listDevices());
+    } catch (err) {
+      console.warn(err);
+      setError("Could not load devices. Check your connection.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    void refresh();
+  }, []);
+
+  async function onRemove(id: string) {
+    if (busyId) return;
+    setBusyId(id);
+    setError(null);
+    try {
+      await removeDevice(id);
+      if (id === currentId) {
+        router.replace("/login");
+        return;
+      }
+      await refresh();
+    } catch (err) {
+      console.warn(err);
+      setError("Could not remove that device. Try again.");
+    } finally {
+      setBusyId(null);
+    }
+  }
 
   return (
     <DashboardShell
@@ -64,66 +106,72 @@ export function AccountDevices() {
             devices active at a time.
           </p>
           <p className="mt-3 text-sm font-medium text-[#64748B]">
-            {registered} / {max} devices registered
+            {loading ? "…" : devices.length} / {max} devices registered
           </p>
         </div>
 
-        <ul className="grid grid-cols-1 gap-3 lg:grid-cols-3">
-          {DEVICES.map((device) => (
-            <li
-              key={device.id}
-              className="rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-sm sm:p-5"
-            >
-              <div className="flex items-start gap-3">
-                <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-[#DBEAFE] text-[#2b5ce6]">
-                  {device.kind === "phone" ? <PhoneIcon /> : <LaptopIcon />}
-                </span>
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
+        {error ? (
+          <p className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+            {error}
+          </p>
+        ) : null}
+
+        {loading ? (
+          <p className="text-sm text-[#64748B]">Loading devices…</p>
+        ) : devices.length === 0 ? (
+          <p className="rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-6 text-sm text-[#64748B]">
+            No devices registered yet.
+          </p>
+        ) : (
+          <ul className="grid grid-cols-1 gap-3 lg:grid-cols-3">
+            {devices.map((device) => {
+              const isCurrent = device.id === currentId;
+              const isWeb = device.platform === "web";
+              return (
+                <li
+                  key={device.id}
+                  className="rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-sm sm:p-5"
+                >
+                  <div className="flex items-start gap-3">
+                    <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-[#DBEAFE] text-[#2b5ce6]">
+                      {isWeb ? <LaptopIcon /> : <PhoneIcon />}
+                    </span>
+                    <div className="min-w-0 flex-1">
                       <p className="text-base font-bold text-[#141B2B]">
                         {device.name}
                       </p>
                       <p className="mt-0.5 flex items-center gap-1.5 text-sm text-[#64748B]">
-                        {device.lastActiveLive ? (
+                        {isCurrent ? (
                           <span
                             className="size-1.5 shrink-0 rounded-full bg-[#22C55E]"
                             aria-hidden
                           />
                         ) : null}
-                        Last active: {device.lastActive}
+                        Last active: {formatActive(device.lastActive)}
                       </p>
+                      <div className="mt-3">
+                        {isCurrent ? (
+                          <span className="inline-flex rounded-full bg-[#DBEAFE] px-3 py-1.5 text-xs font-semibold text-[#1D4ED8]">
+                            Current Device
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={busyId === device.id}
+                            onClick={() => void onRemove(device.id)}
+                            className="inline-flex rounded-full border border-[#FECACA] bg-white px-3 py-1.5 text-xs font-semibold text-[#DC2626] transition hover:bg-[#FEF2F2] disabled:opacity-60"
+                          >
+                            {busyId === device.id ? "Removing…" : "Remove"}
+                          </button>
+                        )}
+                      </div>
                     </div>
-                    <span className="text-[#CBD5E1]" aria-hidden>
-                      ›
-                    </span>
                   </div>
-                  <div className="mt-3">
-                    {device.action === "current" ? (
-                      <span className="inline-flex rounded-full bg-[#DBEAFE] px-3 py-1.5 text-xs font-semibold text-[#1D4ED8]">
-                        Current Device
-                      </span>
-                    ) : device.action === "sign-out" ? (
-                      <button
-                        type="button"
-                        className="inline-flex rounded-full border border-[#FECACA] bg-white px-3 py-1.5 text-xs font-semibold text-[#DC2626] transition hover:bg-[#FEF2F2]"
-                      >
-                        Sign out
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        className="inline-flex rounded-full border border-[#FECACA] bg-white px-3 py-1.5 text-xs font-semibold text-[#DC2626] transition hover:bg-[#FEF2F2]"
-                      >
-                        Remove
-                      </button>
-                    )}
-                  </div>
-                </div>
-              </div>
-            </li>
-          ))}
-        </ul>
+                </li>
+              );
+            })}
+          </ul>
+        )}
 
         <div className="flex items-start gap-3 rounded-2xl border border-[#BFDBFE] bg-[#EFF6FF] px-4 py-3.5">
           <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-[#DBEAFE] text-[#2b5ce6]">
@@ -132,8 +180,7 @@ export function AccountDevices() {
           <div className="min-w-0 text-sm">
             <p className="font-bold text-[#141B2B]">Keep your account secure</p>
             <p className="mt-0.5 leading-relaxed text-[#64748B]">
-              If you notice any unfamiliar device, sign out or remove it
-              immediately.
+              If you notice any unfamiliar device, remove it immediately.
             </p>
           </div>
         </div>
@@ -145,21 +192,8 @@ export function AccountDevices() {
 function PhoneIcon() {
   return (
     <svg viewBox="0 0 22 22" className="size-5" fill="none" aria-hidden>
-      <rect
-        x="6"
-        y="2.5"
-        width="10"
-        height="17"
-        rx="2"
-        stroke="currentColor"
-        strokeWidth="1.5"
-      />
-      <path
-        d="M9.5 16.5h3"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-      />
+      <rect x="6" y="2.5" width="10" height="17" rx="2" stroke="currentColor" strokeWidth="1.5" />
+      <path d="M9.5 16.5h3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
     </svg>
   );
 }
@@ -167,21 +201,8 @@ function PhoneIcon() {
 function LaptopIcon() {
   return (
     <svg viewBox="0 0 22 22" className="size-5" fill="none" aria-hidden>
-      <rect
-        x="3.5"
-        y="4.5"
-        width="15"
-        height="10"
-        rx="1.5"
-        stroke="currentColor"
-        strokeWidth="1.5"
-      />
-      <path
-        d="M2 16.5h18"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-      />
+      <rect x="3.5" y="4.5" width="15" height="10" rx="1.5" stroke="currentColor" strokeWidth="1.5" />
+      <path d="M2 16.5h18" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
     </svg>
   );
 }

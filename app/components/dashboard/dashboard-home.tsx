@@ -9,6 +9,7 @@ import { DailyGoalCompleteModal } from "@/app/components/dashboard/daily-goal-co
 import { readOnboardingState } from "@/app/components/onboarding/onboarding-state";
 import { useDashboardExam } from "@/app/components/dashboard/use-dashboard-exam";
 import { getUserDisplayName } from "@/lib/auth";
+import { toDashboardExamId } from "@/lib/exam-ids";
 
 const STORAGE_KEY = "linguatude_daily_goal_modal_dismissed";
 
@@ -65,8 +66,10 @@ function greetingPrefix(date = new Date()): string {
 export function DashboardHome() {
   const { user } = useAuth();
   const exam = useDashboardExam();
+  const examId = toDashboardExamId(exam);
   const [goalModalOpen, setGoalModalOpen] = useState(false);
   const [testDate, setTestDate] = useState<string | null>(null);
+  const [streak, setStreak] = useState<number | null>(null);
   const firstName = getUserDisplayName(user).split(/\s+/)[0] || "there";
 
   useEffect(() => {
@@ -82,6 +85,27 @@ export function DashboardHome() {
     const state = readOnboardingState();
     setTestDate(state.noTestDate ? null : state.testDate);
   }, []);
+
+  useEffect(() => {
+    if (!user?.uid) {
+      setStreak(null);
+      return;
+    }
+    let cancelled = false;
+    void import("@/lib/aggregates")
+      .then(({ getAggregates }) => getAggregates(examId, user.uid))
+      .then((agg) => {
+        if (cancelled) return;
+        const n = agg?.streak?.current;
+        setStreak(typeof n === "number" ? n : 0);
+      })
+      .catch(() => {
+        if (!cancelled) setStreak(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.uid, examId]);
 
   useEffect(() => {
     if (!goalModalOpen) return;
@@ -112,7 +136,9 @@ export function DashboardHome() {
               className="inline-flex items-center gap-1.5 rounded-full bg-[#FFF7ED] px-2.5 py-1.5 text-[13px] font-semibold text-[#EA580C] ring-1 ring-[#FED7AA]/80"
             >
               <FlameIcon className="size-3.5 text-[#F97316]" />
-              7 Day Streak
+              {streak == null
+                ? "Streak"
+                : `${streak} Day Streak`}
             </Link>
             <NotificationBellButton />
           </div>

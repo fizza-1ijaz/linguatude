@@ -1,70 +1,20 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 import { DashboardShell } from "@/app/components/dashboard/dashboard-shell";
+import { useDashboardExam } from "@/app/components/dashboard/use-dashboard-exam";
+import { toDashboardExamId } from "@/lib/exam-ids";
+import {
+  createMockSession,
+  findActiveMockSessionId,
+  listMockHistory,
+  MockError,
+  type MockHistoryEntry,
+} from "@/lib/mock";
 
-const HISTORY = [
-  {
-    date: "18 May 2026",
-    overall: "7.0",
-    overallTone: "green" as const,
-    tagTone: "blue" as const,
-    scores: [
-      { k: "L", v: "7.5", tone: "blue" },
-      { k: "R", v: "7.0", tone: "green" },
-      { k: "W", v: "6.5", tone: "orange" },
-      { k: "S", v: "7.0", tone: "green" },
-    ],
-  },
-  {
-    date: "11 May 2026",
-    overall: "6.5",
-    overallTone: "orange" as const,
-    tagTone: "orange" as const,
-    scores: [
-      { k: "L", v: "6.5", tone: "orange" },
-      { k: "R", v: "6.0", tone: "orange" },
-      { k: "W", v: "6.5", tone: "orange" },
-      { k: "S", v: "7.0", tone: "green" },
-    ],
-  },
-  {
-    date: "4 May 2026",
-    overall: "6.0",
-    overallTone: "orange" as const,
-    tagTone: "orange" as const,
-    scores: [
-      { k: "L", v: "6.0", tone: "orange" },
-      { k: "R", v: "6.0", tone: "orange" },
-      { k: "W", v: "5.5", tone: "red" },
-      { k: "S", v: "6.5", tone: "orange" },
-    ],
-  },
-  {
-    date: "20 Apr 2026",
-    overall: "7.5",
-    overallTone: "green" as const,
-    tagTone: "blue" as const,
-    scores: [
-      { k: "L", v: "8.0", tone: "blue" },
-      { k: "R", v: "7.5", tone: "green" },
-      { k: "W", v: "7.0", tone: "green" },
-      { k: "S", v: "7.5", tone: "green" },
-    ],
-  },
-  {
-    date: "13 Apr 2026",
-    overall: "5.5",
-    overallTone: "red" as const,
-    tagTone: "orange" as const,
-    scores: [
-      { k: "L", v: "5.5", tone: "red" },
-      { k: "R", v: "5.0", tone: "red" },
-      { k: "W", v: "5.5", tone: "red" },
-      { k: "S", v: "6.0", tone: "orange" },
-    ],
-  },
-] as const;
+const MOCK_SESSION_KEY = "linguatude_mock_session_id";
 
 const TONE = {
   green: { text: "text-[#16A34A]", ring: "border-[#16A34A]", bg: "bg-[#DCFCE7]" },
@@ -73,7 +23,105 @@ const TONE = {
   blue: { text: "text-[#2563EB]", ring: "border-[#2563EB]", bg: "bg-[#DBEAFE]" },
 } as const;
 
+function scoreTone(n: number | null): keyof typeof TONE {
+  if (n == null) return "orange";
+  if (n >= 7) return "green";
+  if (n >= 6) return "orange";
+  return "red";
+}
+
+function formatOverall(n: number | null, scale: string): string {
+  if (n == null) return "—";
+  if (scale === "score") return String(Math.round(n));
+  return n.toFixed(1);
+}
+
 export function MockHome() {
+  const router = useRouter();
+  const exam = useDashboardExam();
+  const examId = toDashboardExamId(exam);
+  const [history, setHistory] = useState<MockHistoryEntry[]>([]);
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [starting, setStarting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [needPremium, setNeedPremium] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      setLoading(true);
+      try {
+        const [hist, active] = await Promise.all([
+          listMockHistory(),
+          findActiveMockSessionId(),
+        ]);
+        if (cancelled) return;
+        setHistory(hist.slice(0, 8));
+        setActiveId(active);
+      } catch {
+        if (!cancelled) setHistory([]);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  async function startFullMock() {
+    if (starting) return;
+    setStarting(true);
+    setError(null);
+    setNeedPremium(false);
+    try {
+      const session = await createMockSession(examId, "full");
+      try {
+        window.sessionStorage.setItem(MOCK_SESSION_KEY, session.sessionId);
+      } catch {
+        /* ignore */
+      }
+      router.push("/dashboard/mock/full");
+    } catch (err) {
+      if (err instanceof MockError) {
+        if (err.code.includes("permission-denied")) {
+          setNeedPremium(true);
+          setError("Full Mock Tests require Trial or Premium access.");
+        } else if (err.activeSessionId) {
+          setActiveId(err.activeSessionId);
+          setError("You already have a mock in progress. Resume it below.");
+        } else {
+          setError(err.message);
+        }
+      } else {
+        setError(
+          err instanceof Error ? err.message : "Could not start mock test.",
+        );
+      }
+      setStarting(false);
+    }
+  }
+
+  function resumeActive() {
+    if (!activeId) return;
+    try {
+      window.sessionStorage.setItem(MOCK_SESSION_KEY, activeId);
+    } catch {
+      /* ignore */
+    }
+    router.push("/dashboard/mock/full");
+  }
+
+  const last = history[0];
+  const lastLabel = last?.finishedAt
+    ? last.finishedAt.toLocaleDateString(undefined, {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+      })
+    : null;
+
   return (
     <DashboardShell
       title="Mock Tests"
@@ -82,6 +130,38 @@ export function MockHome() {
       mainClassName="flex px-4 sm:px-6 lg:px-[1cm] flex-1 flex-col py-5"
     >
       <div className="mx-auto w-full max-w-6xl space-y-5 pb-10">
+        {error ? (
+          <p
+            className={`rounded-xl border px-4 py-3 text-sm ${
+              needPremium
+                ? "border-[#FDBA74] bg-[#FFF7ED] text-[#9A3412]"
+                : "border-red-200 bg-[#FEF2F2] text-red-700"
+            }`}
+          >
+            {error}{" "}
+            {needPremium ? (
+              <Link href="/dashboard/premium" className="font-semibold underline">
+                Upgrade
+              </Link>
+            ) : null}
+          </p>
+        ) : null}
+
+        {activeId ? (
+          <div className="flex flex-col gap-3 rounded-xl border border-[#FDBA74] bg-[#FFF7ED] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-sm text-[#141B2B]">
+              You have a mock test in progress.
+            </p>
+            <button
+              type="button"
+              onClick={resumeActive}
+              className="inline-flex h-9 items-center justify-center rounded-lg bg-[#EA580C] px-3.5 text-sm font-semibold text-white transition hover:bg-[#C2410C]"
+            >
+              Resume Test
+            </button>
+          </div>
+        ) : null}
+
         <div className="grid items-stretch gap-5 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)]">
           <div className="flex flex-col gap-5">
             <section className="overflow-hidden rounded-2xl border border-[#FDBA74] bg-white shadow-[0_8px_24px_-18px_rgba(15,23,42,0.14)] ui-fade-up-delay-1">
@@ -151,12 +231,14 @@ export function MockHome() {
                     <LockIcon />
                     Full Mock Tests require Trial or Premium access.
                   </p>
-                  <Link
-                    href="/dashboard/mock/full"
-                    className="inline-flex h-10 shrink-0 items-center justify-center rounded-xl border border-[#BFDBFE] bg-white px-4 text-sm font-bold text-[#2b5ce6] transition hover:bg-[#EEF2FF]"
+                  <button
+                    type="button"
+                    disabled={starting}
+                    onClick={() => void startFullMock()}
+                    className="inline-flex h-10 shrink-0 items-center justify-center rounded-xl border border-[#BFDBFE] bg-white px-4 text-sm font-bold text-[#2b5ce6] transition hover:bg-[#EEF2FF] disabled:opacity-60"
                   >
-                    Start Full Mock
-                  </Link>
+                    {starting ? "Starting…" : "Start Full Mock"}
+                  </button>
                 </div>
               </div>
             </section>
@@ -164,53 +246,56 @@ export function MockHome() {
 
           <section className="flex h-full flex-col rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-[0_8px_24px_-18px_rgba(15,23,42,0.12)] sm:p-6 ui-fade-up-delay-3">
             <h2 className="text-base font-bold text-[#141B2B]">Your mock test history</h2>
-            <ul className="mt-4 flex flex-1 flex-col justify-between gap-2.5">
-              {HISTORY.map((row) => {
-                const overall = TONE[row.overallTone];
-                const tag =
-                  row.tagTone === "blue"
-                    ? "bg-[#DBEAFE] text-[#2563EB]"
-                    : "bg-[#FFEDD5] text-[#EA580C]";
-                return (
-                  <li key={row.date}>
-                    <Link
-                      href="/dashboard/mock/full"
-                      className="flex items-center gap-3 rounded-xl border border-[#E2E8F0] bg-white px-3 py-2.5 transition hover:border-[#BFDBFE] sm:gap-3.5 sm:px-3.5"
-                    >
-                      <div className="min-w-[5.5rem] shrink-0">
-                        <span
-                          className={`inline-flex rounded-full px-2.5 py-0.5 text-[0.6875rem] font-bold ${tag}`}
-                        >
-                          Full Mock
-                        </span>
-                        <p className="mt-1 text-xs text-[#94A3B8]">{row.date}</p>
-                      </div>
-                      <span
-                        className={`flex size-11 shrink-0 items-center justify-center rounded-full border-2 text-sm font-bold ${overall.ring} ${overall.text}`}
+            {loading ? (
+              <p className="mt-4 text-sm text-[#64748B]">Loading history…</p>
+            ) : history.length === 0 ? (
+              <p className="mt-4 flex-1 text-sm text-[#64748B]">
+                No scored mocks yet. Start a Full Mock when you&apos;re ready.
+              </p>
+            ) : (
+              <ul className="mt-4 flex flex-1 flex-col gap-2.5">
+                {history.map((row) => {
+                  const overallTone = scoreTone(row.overall);
+                  const overall = TONE[overallTone];
+                  const tag =
+                    row.kind === "quick"
+                      ? "bg-[#FFEDD5] text-[#EA580C]"
+                      : "bg-[#DBEAFE] text-[#2563EB]";
+                  const dateLabel = row.finishedAt
+                    ? row.finishedAt.toLocaleDateString(undefined, {
+                        day: "numeric",
+                        month: "short",
+                        year: "numeric",
+                      })
+                    : "—";
+                  return (
+                    <li key={row.sessionId}>
+                      <Link
+                        href={`/dashboard/mock/results?session=${encodeURIComponent(row.sessionId)}`}
+                        className="flex items-center gap-3 rounded-xl border border-[#E2E8F0] bg-white px-3 py-2.5 transition hover:border-[#BFDBFE] sm:gap-3.5 sm:px-3.5"
                       >
-                        {row.overall}
-                      </span>
-                      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-1">
-                        {row.scores.map((s) => {
-                          const t = TONE[s.tone as keyof typeof TONE];
-                          return (
-                            <span
-                              key={s.k}
-                              className={`rounded-full px-2 py-0.5 text-[0.6875rem] font-bold ${t.bg} ${t.text}`}
-                            >
-                              {s.k} {s.v}
-                            </span>
-                          );
-                        })}
-                      </div>
-                      <span className="shrink-0 text-[#CBD5E1]" aria-hidden>
-                        ›
-                      </span>
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
+                        <div className="min-w-[5.5rem] shrink-0">
+                          <span
+                            className={`inline-flex rounded-full px-2.5 py-0.5 text-[0.6875rem] font-bold ${tag}`}
+                          >
+                            {row.kind === "quick" ? "Quick Mock" : "Full Mock"}
+                          </span>
+                          <p className="mt-1 text-xs text-[#94A3B8]">{dateLabel}</p>
+                        </div>
+                        <span
+                          className={`flex size-11 shrink-0 items-center justify-center rounded-full border-2 text-sm font-bold ${overall.ring} ${overall.text}`}
+                        >
+                          {formatOverall(row.overall, row.scale)}
+                        </span>
+                        <span className="ml-auto shrink-0 text-[#CBD5E1]" aria-hidden>
+                          ›
+                        </span>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
             <div className="mt-4 text-center">
               <Link
                 href="/dashboard/mock/full"
@@ -229,18 +314,21 @@ export function MockHome() {
             </span>
             <div>
               <p className="text-sm font-bold text-[#1A4D32]">Ready for your next mock?</p>
-              <p className="text-sm text-[#5C7C67]">Your last mock was on 18 May 2026.</p>
-            </div>
-          </div>
-          <div className="flex items-center gap-2.5 rounded-xl border border-[#D1FAE5] bg-white px-3.5 py-2.5">
-            <CalendarTiny className="text-[#166534]" />
-            <div>
-              <p className="text-[0.6875rem] font-medium text-[#5C7C67]">
-                Your next recommended mock:
+              <p className="text-sm text-[#5C7C67]">
+                {lastLabel
+                  ? `Your last mock was on ${lastLabel}.`
+                  : "Take your first mock when you feel ready."}
               </p>
-              <p className="text-sm font-bold text-[#1A4D32]">25 May 2026</p>
             </div>
           </div>
+          <button
+            type="button"
+            disabled={starting}
+            onClick={() => void startFullMock()}
+            className="inline-flex h-10 items-center justify-center rounded-xl bg-[#166534] px-4 text-sm font-bold text-white transition hover:bg-[#14532D] disabled:opacity-60"
+          >
+            {starting ? "Starting…" : "Start Full Mock"}
+          </button>
         </div>
       </div>
     </DashboardShell>
@@ -258,8 +346,19 @@ function BoltIcon() {
 function ShieldCheckIcon() {
   return (
     <svg viewBox="0 0 16 16" className="size-4" fill="none" aria-hidden>
-      <path d="M8 2.2 13 4.2v3.5c0 2.8-1.9 4.9-5 5.6-3.1-.7-5-2.8-5-5.6V4.2L8 2.2Z" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
-      <path d="m5.8 7.8 1.5 1.5 3-3" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+      <path
+        d="M8 2.2 13 4.2v3.5c0 2.8-1.9 4.9-5 5.6-3.1-.7-5-2.8-5-5.6V4.2L8 2.2Z"
+        stroke="currentColor"
+        strokeWidth="1.4"
+        strokeLinejoin="round"
+      />
+      <path
+        d="m5.8 7.8 1.5 1.5 3-3"
+        stroke="currentColor"
+        strokeWidth="1.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
     </svg>
   );
 }
@@ -268,7 +367,12 @@ function LockIcon() {
   return (
     <svg viewBox="0 0 14 14" className="size-3.5" fill="none" aria-hidden>
       <rect x="3" y="6" width="8" height="6" rx="1.2" stroke="currentColor" strokeWidth="1.2" />
-      <path d="M5 6V4.5a2 2 0 0 1 4 0V6" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
+      <path
+        d="M5 6V4.5a2 2 0 0 1 4 0V6"
+        stroke="currentColor"
+        strokeWidth="1.2"
+        strokeLinecap="round"
+      />
     </svg>
   );
 }
@@ -277,17 +381,19 @@ function CalendarCheckIcon() {
   return (
     <svg viewBox="0 0 20 20" className="size-5" fill="none" aria-hidden>
       <rect x="3" y="4.5" width="14" height="12" rx="2" stroke="currentColor" strokeWidth="1.5" />
-      <path d="M3 8h14M7 2.5v3M13 2.5v3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-      <path d="m8 12 1.4 1.4L12.5 10" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
-
-function CalendarTiny({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 14 14" className={`size-3.5 ${className ?? ""}`} fill="none" aria-hidden>
-      <rect x="2" y="3" width="10" height="9" rx="1.5" stroke="currentColor" strokeWidth="1.2" />
-      <path d="M2 5.5h10M5 1.5v2M9 1.5v2" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
+      <path
+        d="M3 8h14M7 2.5v3M13 2.5v3"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+      />
+      <path
+        d="m8 12 1.4 1.4L12.5 10"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
     </svg>
   );
 }

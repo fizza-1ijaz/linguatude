@@ -34,6 +34,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (next) {
         // Do not create users/{uid} — Cloud Function onUserCreate owns that.
         void touchLastActive(next);
+        // Register this browser (max 3 devices) — same as mobile on sign-in.
+        void import("@/lib/devices")
+          .then(({ registerThisDevice, DeviceLimitError }) =>
+            registerThisDevice().catch((err) => {
+              if (err instanceof DeviceLimitError) {
+                // Soft signal — Account → Devices / login device-limit handle UX.
+                console.warn("Device limit reached", err.devices.length);
+              }
+            }),
+          )
+          .catch(() => {
+            /* ignore */
+          });
       }
     });
     return unsub;

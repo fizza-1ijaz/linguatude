@@ -1,12 +1,18 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import { DashboardShell } from "@/app/components/dashboard/dashboard-shell";
 import {
   BackToProgress,
   ProgressHeaderRight,
   PteBadge,
 } from "@/app/components/dashboard/progress-shared";
+import { useDashboardExam } from "@/app/components/dashboard/use-dashboard-exam";
+import { toDashboardExamId } from "@/lib/exam-ids";
+import { getStudyPlan, type StudyPlanInfo } from "@/lib/plan";
+
+const DAY_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
 
 const WEEK_ROWS = [
   {
@@ -67,9 +73,43 @@ const TONE = {
 } as const;
 
 export function ProgressPlanReview() {
+  const exam = useDashboardExam();
+  const examId = toDashboardExamId(exam);
+  const [plan, setPlan] = useState<StudyPlanInfo | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    void getStudyPlan(examId)
+      .then((p) => {
+        if (!cancelled) setPlan(p);
+      })
+      .catch(() => {
+        if (!cancelled) setPlan(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [examId]);
+
+  const targetLabel = plan?.testDate
+    ? plan.testDate.toLocaleDateString(undefined, {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+      })
+    : "Not set";
+  const minutes = plan?.dailyMinutes ?? 30;
+  const daysLabel =
+    plan?.studyDays && plan.studyDays.length
+      ? plan.studyDays
+          .map((i) => DAY_NAMES[i] ?? "")
+          .filter(Boolean)
+          .join(", ")
+      : "Mon–Fri";
+
   return (
     <DashboardShell
-      title="Plan Review — Wk 3/8"
+      title="Plan Review"
       contentBgClassName="bg-white"
       mainClassName="flex px-4 sm:px-6 lg:px-[1cm] flex-1 flex-col py-5"
       headerLeft={<BackToProgress />}
@@ -87,9 +127,12 @@ export function ProgressPlanReview() {
               <CheckIcon />
             </span>
             <div>
-              <p className="font-bold text-[#141B2B]">On track for 8 Sep</p>
+              <p className="font-bold text-[#141B2B]">
+                {minutes} min/day · {daysLabel}
+              </p>
               <p className="text-sm text-[#64748B]">
-                You&apos;re making good progress towards your target.
+                Focus: {plan?.focusPreference ?? "auto"}. Edit anytime to rebuild
+                future days.
               </p>
             </div>
           </div>
@@ -99,7 +142,7 @@ export function ProgressPlanReview() {
               <p className="text-[0.625rem] font-bold uppercase tracking-wide text-[#94A3B8]">
                 Target Date
               </p>
-              <p className="text-sm font-bold text-[#141B2B]">8 Sep 2026</p>
+              <p className="text-sm font-bold text-[#141B2B]">{targetLabel}</p>
             </div>
           </div>
         </section>

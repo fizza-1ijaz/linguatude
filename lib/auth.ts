@@ -3,7 +3,6 @@ import {
   OAuthProvider,
   confirmPasswordReset as firebaseConfirmPasswordReset,
   createUserWithEmailAndPassword,
-  deleteUser,
   sendEmailVerification,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
@@ -21,6 +20,11 @@ import {
   callSendVerificationEmail,
   mapFunctionsAuthError,
 } from "@/lib/functions-auth";
+import {
+  callDeleteAccount,
+  callRequestDataExport,
+  functionsErrorMessage,
+} from "@/lib/functions-learning";
 import { getUserProfile, touchLastActive, updateUserProfileFields } from "@/lib/user-profile";
 
 const googleProvider = new GoogleAuthProvider();
@@ -258,6 +262,7 @@ export async function requestEmailChange(email: string): Promise<boolean> {
   return true;
 }
 
+/** Server-side wipe (Firestore + Storage + Auth), matching mobile. */
 export async function deleteAccount(): Promise<void> {
   const user = auth.currentUser;
   if (!user) {
@@ -265,7 +270,33 @@ export async function deleteAccount(): Promise<void> {
       code: "auth/requires-recent-login",
     });
   }
-  await deleteUser(user);
+  try {
+    await callDeleteAccount();
+  } catch (err) {
+    const msg = functionsErrorMessage(err);
+    if (msg === "requires-recent-login") {
+      throw Object.assign(new Error("Sign out and sign in again, then retry."), {
+        code: "auth/requires-recent-login",
+      });
+    }
+    throw err;
+  }
+  try {
+    await firebaseSignOut(auth);
+  } catch {
+    /* Auth user may already be gone */
+  }
+}
+
+/** Emails a download link for the learner's data (Resend via CF). */
+export async function requestDataExport(): Promise<string> {
+  try {
+    await callRequestDataExport();
+    return "We have emailed you a link to download your data.";
+  } catch (err) {
+    return functionsErrorMessage(err) ||
+      "Could not request your data. Please try again.";
+  }
 }
 
 export function isPasswordProvider(user: User | null | undefined): boolean {
