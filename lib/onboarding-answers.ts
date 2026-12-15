@@ -1,4 +1,12 @@
-import { doc, setDoc, updateDoc, serverTimestamp, getDoc } from "firebase/firestore";
+import {
+  collection,
+  doc,
+  getDocs,
+  setDoc,
+  updateDoc,
+  serverTimestamp,
+  getDoc,
+} from "firebase/firestore";
 import type { ExamChoice, StudyDayId } from "@/app/components/onboarding/onboarding-state";
 import { auth, db } from "@/lib/firebase";
 import { toExamId } from "@/lib/exam-ids";
@@ -121,12 +129,34 @@ export function saveFocus(exam: ExamChoice, preference: string) {
 }
 
 export function markWorkspaceOnboardingComplete(exam: ExamChoice) {
+  void markWorkspaceOnboardingCompleteAsync(exam);
+}
+
+/** Same as mobile: workspace.onboardingComplete is the durable flag. */
+export async function markWorkspaceOnboardingCompleteAsync(
+  exam: ExamChoice,
+): Promise<void> {
   const examId = toExamId(exam);
   if (!examId) return;
-  fireAndForget(
-    () => saveWorkspace(examId, { onboardingComplete: true }),
-    "complete",
-  );
+  await saveWorkspace(examId, { onboardingComplete: true });
+}
+
+/**
+ * True when any exam workspace is marked complete (mobile + web source of truth).
+ */
+export async function hasCompletedOnboardingWorkspace(
+  uid = auth.currentUser?.uid,
+): Promise<boolean> {
+  if (!uid) return false;
+  try {
+    const snap = await getDocs(collection(db, "users", uid, "workspaces"));
+    for (const d of snap.docs) {
+      if (d.data()?.onboardingComplete === true) return true;
+    }
+  } catch {
+    return false;
+  }
+  return false;
 }
 
 export async function switchActiveExam(exam: ExamChoice): Promise<void> {

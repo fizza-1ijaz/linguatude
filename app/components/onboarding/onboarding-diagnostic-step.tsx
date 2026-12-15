@@ -11,7 +11,6 @@ import {
   readOnboardingState,
   writeOnboardingState,
 } from "@/app/components/onboarding/onboarding-state";
-import { markWorkspaceOnboardingComplete } from "@/lib/onboarding-answers";
 import { updateUserProfileFields } from "@/lib/user-profile";
 
 const EXPECTATIONS = [
@@ -79,7 +78,10 @@ export function OnboardingDiagnosticStep() {
     const state = readOnboardingState();
     if (state.exam && state.exam !== "ukvi") {
       await session.skip(state.exam);
-      markWorkspaceOnboardingComplete(state.exam);
+      const { markWorkspaceOnboardingCompleteAsync } = await import(
+        "@/lib/onboarding-answers"
+      );
+      await markWorkspaceOnboardingCompleteAsync(state.exam);
     }
     writeOnboardingState({ completed: true });
     try {

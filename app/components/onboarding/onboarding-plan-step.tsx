@@ -149,10 +149,10 @@ export function OnboardingPlanStep() {
     writeOnboardingState({ completed: true });
     try {
       const { updateUserProfileFields } = await import("@/lib/user-profile");
-      const { markWorkspaceOnboardingComplete } = await import(
+      const { markWorkspaceOnboardingCompleteAsync } = await import(
         "@/lib/onboarding-answers"
       );
-      if (exam) markWorkspaceOnboardingComplete(exam);
+      if (exam) await markWorkspaceOnboardingCompleteAsync(exam);
       await updateUserProfileFields({
         onboardingComplete: true,
         activeExam: exam === "pte" ? "pte" : "ielts_ac",

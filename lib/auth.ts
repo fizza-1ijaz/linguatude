@@ -332,7 +332,11 @@ function localOnboardingComplete(): boolean {
   }
 }
 
-/** Prefer Firestore onboardingComplete when present; else localStorage. */
+/**
+ * Where to send the learner after auth.
+ * Matches mobile: workspace.onboardingComplete is the durable source of truth.
+ * Also accepts users/{uid}.onboardingComplete and localStorage as fallbacks.
+ */
 export async function postAuthPath(): Promise<string> {
   const user = auth.currentUser;
   if (needsEmailVerification(user)) return "/verify-email";
@@ -340,9 +344,16 @@ export async function postAuthPath(): Promise<string> {
   const uid = user?.uid;
   if (uid) {
     try {
+      const { hasCompletedOnboardingWorkspace } = await import(
+        "@/lib/onboarding-answers"
+      );
+      if (await hasCompletedOnboardingWorkspace(uid)) return "/dashboard";
+    } catch {
+      /* fall through */
+    }
+    try {
       const profile = await getUserProfile(uid);
       if (profile?.onboardingComplete === true) return "/dashboard";
-      if (profile?.onboardingComplete === false) return "/onboarding";
     } catch {
       /* fall through */
     }

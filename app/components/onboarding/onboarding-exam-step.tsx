@@ -45,9 +45,23 @@ export function OnboardingExamStep() {
   const [exam, setExam] = useState<ExamChoice>(null);
 
   useEffect(() => {
-    const saved = readOnboardingState().exam;
-    setExam(saved === "ukvi" ? null : saved);
-  }, []);
+    const saved = readOnboardingState();
+    if (saved.completed) {
+      router.replace("/dashboard");
+      return;
+    }
+    void import("@/lib/onboarding-answers")
+      .then(({ hasCompletedOnboardingWorkspace }) =>
+        hasCompletedOnboardingWorkspace(),
+      )
+      .then((done) => {
+        if (done) router.replace("/dashboard");
+      })
+      .catch(() => {
+        /* stay on onboarding */
+      });
+    setExam(saved.exam === "ukvi" ? null : saved.exam);
+  }, [router]);
 
   function continueNext() {
     if (!exam || exam === "ukvi") return;

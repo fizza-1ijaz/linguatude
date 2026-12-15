@@ -1,4 +1,10 @@
-import { doc, getDoc, serverTimestamp, updateDoc } from "firebase/firestore";
+import {
+  doc,
+  getDoc,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+} from "firebase/firestore";
 import type { User } from "firebase/auth";
 import { auth, db } from "@/lib/firebase";
 
@@ -39,10 +45,16 @@ export async function updateUserProfileFields(
 ): Promise<void> {
   const user = auth.currentUser;
   if (!user) throw new Error("You must be signed in to update your profile.");
-  await updateDoc(doc(db, "users", user.uid), {
-    ...fields,
-    lastActiveAt: serverTimestamp(),
-  });
+  // Prefer merge write so onboarding flags still stick if the profile doc
+  // was delayed (onUserCreate) or updateDoc would fail on a missing doc.
+  await setDoc(
+    doc(db, "users", user.uid),
+    {
+      ...fields,
+      lastActiveAt: serverTimestamp(),
+    },
+    { merge: true },
+  );
 }
 
 export async function touchLastActive(user: User): Promise<void> {
