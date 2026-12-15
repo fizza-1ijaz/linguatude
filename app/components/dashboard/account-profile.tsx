@@ -176,20 +176,6 @@ export function AccountProfile() {
         >
           {status === "saving" ? "Saving…" : "Save Changes"}
         </button>
-
-        <div className="flex items-start gap-3 rounded-2xl border border-[#BFDBFE] bg-[#EFF6FF] px-4 py-3.5">
-          <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-[#2b5ce6] text-xs font-bold text-white">
-            i
-          </span>
-          <div className="text-sm">
-            <p className="font-bold text-[#141B2B]">Shared account with mobile</p>
-            <p className="mt-0.5 text-[#64748B]">
-              Your Auth account is created in Firebase; Cloud Function{" "}
-              <code className="text-xs">onUserCreate</code> seeds your profile.
-              Saving updates Auth and the shared Firestore profile.
-            </p>
-          </div>
-        </div>
       </div>
     </DashboardShell>
   );

@@ -10,7 +10,7 @@ import {
   type ReactNode,
 } from "react";
 import { onAuthStateChanged, type User } from "firebase/auth";
-import { auth } from "@/lib/firebase";
+import { auth, isFirebaseConfigured } from "@/lib/firebase";
 import { signOut as firebaseSignOut } from "@/lib/auth";
 import { touchLastActive } from "@/lib/user-profile";
 
@@ -28,6 +28,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    if (!isFirebaseConfigured) {
+      setUser(null);
+      setLoading(false);
+      console.error(
+        "Firebase env missing: set NEXT_PUBLIC_FIREBASE_* in Vercel/project settings.",
+      );
+      return;
+    }
     const unsub = onAuthStateChanged(auth, (next) => {
       setUser(next);
       setLoading(false);
@@ -53,11 +61,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signOut = useCallback(async () => {
+    if (!isFirebaseConfigured) return;
     await firebaseSignOut();
   }, []);
 
   const refreshUser = useCallback(async () => {
-    if (!auth.currentUser) {
+    if (!isFirebaseConfigured || !auth.currentUser) {
       setUser(null);
       return;
     }
