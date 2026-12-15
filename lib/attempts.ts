@@ -43,7 +43,7 @@ export async function createAttempt(input: {
   sessionId?: string;
 }): Promise<string> {
   const user = auth.currentUser;
-  if (!user) throw new Error("You must be signed in.");
+  if (!user) throw new Error("You must be signed in!");
   const attemptId = input.attemptId ?? newAttemptId();
   await setDoc(doc(db, "attempts", attemptId), {
     uid: user.uid,
