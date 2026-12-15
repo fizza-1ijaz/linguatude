@@ -140,8 +140,20 @@ export async function signUpEmail(
   await afterAuthSession(cred.user);
   try {
     await sendVerificationWithFallback(cred.user);
-  } catch {
-    // Non-blocking — user can resend on /verify-email
+  } catch (err) {
+    // Account exists — still go to verify screen, but surface delivery failure.
+    console.warn("Verification email failed after signup:", err);
+    if (typeof window !== "undefined") {
+      try {
+        window.sessionStorage.setItem(
+          "linguatude_verify_send_error",
+          mapAuthError(err) ||
+            "Could not send verification email. Tap Resend on the next screen.",
+        );
+      } catch {
+        /* ignore */
+      }
+    }
   }
   return cred;
 }

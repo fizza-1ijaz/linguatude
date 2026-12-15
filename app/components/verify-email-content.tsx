@@ -58,13 +58,30 @@ export function VerifyEmailContent() {
     autoSent.current = true;
     void (async () => {
       try {
+        const stored = window.sessionStorage.getItem(
+          "linguatude_verify_send_error",
+        );
+        if (stored) {
+          window.sessionStorage.removeItem("linguatude_verify_send_error");
+          setError(stored);
+        }
+      } catch {
+        /* ignore */
+      }
+      try {
         const result = await callSendVerificationEmail();
         if (result.alreadyVerified) {
           await refreshUser();
           router.replace(await postAuthPath());
+        } else {
+          setMessage("Verification code sent. Check your inbox (and spam).");
+          setError(null);
         }
-      } catch {
-        /* user can tap Resend */
+      } catch (err) {
+        setError(
+          mapFunctionsAuthError(err) ||
+            "Could not send verification email. Tap Resend to try again.",
+        );
       }
     })();
   }, [user, refreshUser, router]);
