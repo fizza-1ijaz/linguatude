@@ -36,6 +36,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       );
       return;
     }
+    void import("@/lib/firebase").then(({ initFirebaseAnalytics }) =>
+      initFirebaseAnalytics().catch(() => {
+        /* analytics optional */
+      }),
+    );
     const unsub = onAuthStateChanged(auth, (next) => {
       setUser(next);
       setLoading(false);

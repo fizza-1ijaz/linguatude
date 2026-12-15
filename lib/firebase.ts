@@ -11,6 +11,9 @@ const firebaseConfig = {
   storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET ?? "",
   messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID ?? "",
   appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID ?? "",
+  ...(process.env.NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID
+    ? { measurementId: process.env.NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID }
+    : {}),
 };
 
 /** Region of deployed auth callables (sendPasswordReset, sendVerificationEmail, verifyEmailCode). */
@@ -21,40 +24,37 @@ export const isFirebaseConfigured = Boolean(
   firebaseConfig.apiKey && firebaseConfig.projectId && firebaseConfig.appId,
 );
 
-function getFirebaseApp(): FirebaseApp {
-  if (getApps().length) return getApp();
-  if (!isFirebaseConfigured) {
-    throw new Error(
-      "Firebase is not configured. Set NEXT_PUBLIC_FIREBASE_API_KEY (and related) in the environment.",
-    );
-  }
-  return initializeApp(firebaseConfig);
-}
-
 /**
- * Lazy proxies so importing this module during Next.js prerender/build does
- * not call getAuth() with an empty apiKey (auth/invalid-api-key).
+ * Real Firebase instances (not Proxies). Firestore `doc()` / `collection()` use
+ * instanceof checks that fail on Proxy wrappers.
+ *
+ * When env is missing at build time, leave undefined so importing this module
+ * does not throw auth/invalid-api-key during prerender.
  */
-function lazyService<T extends object>(factory: () => T): T {
-  let instance: T | undefined;
-  return new Proxy({} as T, {
-    get(_target, prop, receiver) {
-      if (!instance) instance = factory();
-      const value = Reflect.get(instance as object, prop, receiver);
-      return typeof value === "function"
-        ? (value as (...args: unknown[]) => unknown).bind(instance)
-        : value;
-    },
-  });
+const app: FirebaseApp | undefined = isFirebaseConfigured
+  ? getApps().length
+    ? getApp()
+    : initializeApp(firebaseConfig)
+  : undefined;
+
+export const auth: Auth = (app ? getAuth(app) : undefined) as Auth;
+export const db: Firestore = (app ? getFirestore(app) : undefined) as Firestore;
+export const storage: FirebaseStorage = (
+  app ? getStorage(app) : undefined
+) as FirebaseStorage;
+export const functions: Functions = (
+  app ? getFunctions(app, FIREBASE_FUNCTIONS_REGION) : undefined
+) as Functions;
+
+/** Analytics is browser-only; safe no-op during SSR/prerender. */
+export async function initFirebaseAnalytics(): Promise<void> {
+  if (typeof window === "undefined") return;
+  if (!process.env.NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID) return;
+  if (!app) return;
+  const { getAnalytics, isSupported } = await import("firebase/analytics");
+  if (await isSupported()) {
+    getAnalytics(app);
+  }
 }
 
-export const auth: Auth = lazyService(() => getAuth(getFirebaseApp()));
-export const db: Firestore = lazyService(() => getFirestore(getFirebaseApp()));
-export const storage: FirebaseStorage = lazyService(() =>
-  getStorage(getFirebaseApp()),
-);
-export const functions: Functions = lazyService(() =>
-  getFunctions(getFirebaseApp(), FIREBASE_FUNCTIONS_REGION),
-);
-
-export default lazyService(() => getFirebaseApp()) as FirebaseApp;
+export default app as FirebaseApp;
