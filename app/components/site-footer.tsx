@@ -221,8 +221,8 @@ export function SiteFooter() {
           <p className="inline-flex items-center gap-2 text-center sm:text-left">
             <HeartIcon />
             <span>
-              Built for test takers. Designed for Australia goals. Made for your
-              first pass.
+              Know Your Level. Reach Your Goal. A platform for English
+              standardised test preparation.
             </span>
           </p>
           <p className="inline-flex items-center gap-3 text-center sm:text-right">

@@ -77,12 +77,15 @@ export function DiagnosticListeningTest() {
   const [submitting, setSubmitting] = useState(false);
   const [sectionLeft, setSectionLeft] = useState(SECTION_SECONDS);
   const [audioPos, setAudioPos] = useState(0);
+  const [audioDuration, setAudioDuration] = useState(AUDIO_SECONDS);
   const [playing, setPlaying] = useState(false);
   const [audioDone, setAudioDone] = useState(false);
   const [speed, setSpeed] = useState(1);
   const [volume, setVolume] = useState(0.7);
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const waveformRef = useRef<HTMLDivElement | null>(null);
+  const [barCount, setBarCount] = useState(64);
   const [answers, setAnswers] = useState<Answers>({
     q1: null,
     q2: null,
@@ -170,6 +173,21 @@ export function DiagnosticListeningTest() {
     return () => window.clearInterval(id);
   }, [ready]);
 
+  // Fill waveform to the full width of the audio card
+  useEffect(() => {
+    const el = waveformRef.current;
+    if (!el) return;
+    const measure = () => {
+      const w = el.clientWidth;
+      // ~5px per bar including gap so bars span edge-to-edge
+      setBarCount(Math.max(40, Math.floor(w / 5)));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [ready]);
+
   // Simulated audio progress (sample mode) or real audio element
   useEffect(() => {
     if (!ready || !playing || audioDone || audioUrl) return;
@@ -179,6 +197,7 @@ export function DiagnosticListeningTest() {
         if (p + 1 >= AUDIO_SECONDS) {
           setPlaying(false);
           setAudioDone(true);
+          setAudioDuration(AUDIO_SECONDS);
           return AUDIO_SECONDS;
         }
         return p + 1;
@@ -196,15 +215,21 @@ export function DiagnosticListeningTest() {
 
   const waveform = useMemo(
     () =>
-      Array.from({ length: 48 }, (_, i) => {
+      Array.from({ length: barCount }, (_, i) => {
         const wave =
           0.35 +
           0.45 * Math.abs(Math.sin(i * 0.45 + audioPos * 0.08)) +
           0.2 * Math.abs(Math.sin(i * 0.17));
         return Math.min(1, wave);
       }),
-    [audioPos],
+    [audioPos, barCount],
   );
+
+  const progressPct = audioDone
+    ? 100
+    : audioDuration > 0
+      ? Math.min(100, (audioPos / audioDuration) * 100)
+      : 0;
 
   async function submitSection() {
     if (!canSubmit) return;
@@ -337,10 +362,25 @@ export function DiagnosticListeningTest() {
                 ref={audioRef}
                 src={audioUrl}
                 preload="auto"
-                onTimeUpdate={(e) =>
-                  setAudioPos(Math.floor(e.currentTarget.currentTime))
-                }
-                onEnded={() => {
+                onLoadedMetadata={(e) => {
+                  const d = e.currentTarget.duration;
+                  if (Number.isFinite(d) && d > 0) {
+                    setAudioDuration(d);
+                  }
+                }}
+                onTimeUpdate={(e) => {
+                  const el = e.currentTarget;
+                  setAudioPos(el.currentTime);
+                  if (Number.isFinite(el.duration) && el.duration > 0) {
+                    setAudioDuration(el.duration);
+                  }
+                }}
+                onEnded={(e) => {
+                  const d = e.currentTarget.duration;
+                  if (Number.isFinite(d) && d > 0) {
+                    setAudioDuration(d);
+                    setAudioPos(d);
+                  }
                   setPlaying(false);
                   setAudioDone(true);
                 }}
@@ -358,6 +398,7 @@ export function DiagnosticListeningTest() {
                   if (el && audioUrl) {
                     if (audioDone) {
                       el.currentTime = 0;
+                      setAudioPos(0);
                       setAudioDone(false);
                       void el.play();
                       return;
@@ -381,28 +422,29 @@ export function DiagnosticListeningTest() {
               </button>
 
               <div className="min-w-0 flex-1">
-                <div className="flex h-10 items-end gap-[3px]">
+                <div
+                  ref={waveformRef}
+                  className="flex h-10 w-full items-end gap-px"
+                >
                   {waveform.map((h, i) => (
                     <span
                       key={i}
-                      className={`w-full max-w-[6px] rounded-full ${
+                      className={`min-w-0 flex-1 rounded-full ${
                         playing ? "bg-[#2b5ce6]/70" : "bg-[#93a4d6]/55"
                       }`}
                       style={{ height: `${Math.max(12, h * 100)}%` }}
                     />
                   ))}
                 </div>
-                <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[#e2e8f0]">
+                <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[#e2e8f0]">
                   <div
                     className="h-full rounded-full bg-[#2b5ce6] transition-[width] duration-300"
-                    style={{
-                      width: `${(audioPos / AUDIO_SECONDS) * 100}%`,
-                    }}
+                    style={{ width: `${progressPct}%` }}
                   />
                 </div>
                 <div className="mt-1.5 flex justify-between text-xs font-medium tabular-nums text-[#64748b]">
                   <span>{formatTime(audioPos)}</span>
-                  <span>{formatTime(AUDIO_SECONDS)}</span>
+                  <span>{formatTime(audioDuration)}</span>
                 </div>
               </div>
             </div>

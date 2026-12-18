@@ -144,9 +144,9 @@ export function DiagnosticReadingTest() {
         description="You have 3 minutes to read the passage and answer all the questions."
       />
 
-      <div className="mt-5 grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,0.42fr)_minmax(0,0.58fr)] lg:gap-6">
-        {/* Left: passage + section info */}
-        <div className="flex flex-col gap-4">
+      <div className="mt-5 grid grid-cols-1 gap-5 lg:h-[calc(100dvh-13.5rem)] lg:grid-cols-[minmax(0,0.42fr)_minmax(0,0.58fr)] lg:gap-6 lg:overflow-hidden">
+        {/* Left: passage + section info — scrolls independently */}
+        <div className="flex flex-col gap-4 lg:min-h-0 lg:overflow-y-auto lg:pr-1">
           <article className="rounded-xl border border-[#E5E7EB] bg-white p-5 shadow-sm sm:p-6">
             <h2 className="text-lg font-bold tracking-tight text-[#111827] sm:text-xl">
               {live ? "Reading passage" : "The Rise of Urban Green Spaces"}
@@ -212,8 +212,8 @@ export function DiagnosticReadingTest() {
           </aside>
         </div>
 
-        {/* Right: questions — sticky while page scrolls */}
-        <section className="lg:sticky lg:top-[5.25rem]">
+        {/* Right: questions — scrolls independently */}
+        <section className="lg:min-h-0 lg:overflow-y-auto lg:pr-1">
           <div className="rounded-xl border border-[#E5E7EB] bg-white p-5 shadow-sm sm:p-6">
             <h2 className="text-lg font-bold text-[#111827]">Questions</h2>
             <p className="mt-1 text-sm text-[#6B7280]">

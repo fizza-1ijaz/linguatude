@@ -202,7 +202,7 @@ export function OnboardingResultsStep() {
 
   return (
     <OnboardingWideShell step={8} contentClassName="bg-[#F3F5F9]">
-      <div className="mx-auto max-w-lg">
+      <div className="mx-auto w-full max-w-4xl">
         <header className="text-center">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-[#EEF2FF] px-3 py-1.5 text-[0.65rem] font-bold uppercase tracking-[0.06em] text-[#4F46E5]">
             <CheckBadgeIcon />
@@ -212,7 +212,9 @@ export function OnboardingResultsStep() {
             Here&apos;s where you stand
           </h1>
           {live?.summary ? (
-            <p className="mt-3 text-sm leading-6 text-[#64748B]">{live.summary}</p>
+            <p className="mx-auto mt-3 max-w-2xl text-sm leading-6 text-[#64748B]">
+              {live.summary}
+            </p>
           ) : null}
         </header>
 
@@ -230,7 +232,7 @@ export function OnboardingResultsStep() {
           <button
             type="button"
             onClick={() => router.push(ONBOARDING_ROUTES.diagnosticPlan)}
-            className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#2b5ce6] px-5 text-base font-semibold text-white transition hover:bg-[#244fe6]"
+            className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#2b5ce6] px-5 text-base font-semibold text-white transition hover:bg-[#244fe6] sm:mx-auto sm:max-w-md"
           >
             See My Study Plan
             <span aria-hidden>→</span>
@@ -262,51 +264,60 @@ function PteResults({
     score: Math.round(scores[row.key]),
   }));
   return (
-    <div className="mt-6 flex flex-col gap-3">
-      <div className="flex items-start gap-2.5 rounded-2xl bg-[#E8F0FE] px-4 py-3.5">
+    <div className="mt-6 flex flex-col gap-3 sm:gap-4">
+      <div className="flex items-start gap-2.5 rounded-2xl bg-[#E8F0FE] px-4 py-3.5 sm:px-5">
         <InfoCircleIcon className="mt-0.5 size-4 shrink-0 text-[#2b5ce6]" />
         <p className="text-sm leading-5 text-[#334155]">
           Based on your diagnostic test, here are your estimated PTE scores.
         </p>
       </div>
 
-      {rows.map((row) => {
-        const tone = TONE_CLASS[row.tone];
-        const fill = Math.min(100, Math.max(0, (row.score / 90) * 100));
-        return (
-          <article
-            key={row.key}
-            className="rounded-2xl bg-white px-4 py-4 shadow-[0_4px_16px_rgba(15,23,42,0.06)]"
-          >
-            <div className="flex items-center gap-3">
-              <span
-                className={`flex size-11 shrink-0 items-center justify-center rounded-xl ${row.iconBg}`}
-              >
-                <row.Icon className={`size-5 ${row.iconColor}`} />
-              </span>
-              <div className="min-w-0 flex-1">
-                <div className="flex items-start justify-between gap-3">
-                  <p className="text-sm font-bold text-[#1E293B]">{row.label}</p>
-                  <div className="shrink-0 text-right">
-                    <p className={`text-xl font-bold leading-none ${tone.text}`}>
-                      {row.score}
+      <div className="grid gap-3 sm:grid-cols-2 sm:gap-4">
+        {rows.map((row) => {
+          const tone = TONE_CLASS[row.tone];
+          const fill = Math.min(100, Math.max(0, (row.score / 90) * 100));
+          const spanFull = row.key === "overall";
+          return (
+            <article
+              key={row.key}
+              className={`rounded-2xl bg-white px-4 py-4 shadow-[0_4px_16px_rgba(15,23,42,0.06)] sm:px-5 sm:py-5 ${
+                spanFull ? "sm:col-span-2" : ""
+              }`}
+            >
+              <div className="flex items-center gap-3">
+                <span
+                  className={`flex size-11 shrink-0 items-center justify-center rounded-xl ${row.iconBg}`}
+                >
+                  <row.Icon className={`size-5 ${row.iconColor}`} />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-start justify-between gap-3">
+                    <p className="text-sm font-bold text-[#1E293B]">
+                      {row.label}
                     </p>
-                    <p className="mt-1 text-[0.65rem] text-[#94A3B8]">
-                      (Out of 90)
-                    </p>
+                    <div className="shrink-0 text-right">
+                      <p
+                        className={`text-xl font-bold leading-none ${tone.text}`}
+                      >
+                        {row.score}
+                      </p>
+                      <p className="mt-1 text-[0.65rem] text-[#94A3B8]">
+                        (Out of 90)
+                      </p>
+                    </div>
+                  </div>
+                  <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-[#E8ECF2]">
+                    <div
+                      className={`h-full rounded-full ${tone.bar}`}
+                      style={{ width: `${fill}%` }}
+                    />
                   </div>
                 </div>
-                <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-[#E8ECF2]">
-                  <div
-                    className={`h-full rounded-full ${tone.bar}`}
-                    style={{ width: `${fill}%` }}
-                  />
-                </div>
               </div>
-            </div>
-          </article>
-        );
-      })}
+            </article>
+          );
+        })}
+      </div>
     </div>
   );
 }
@@ -355,7 +366,7 @@ function IeltsResults({
               <p className="mt-1.5 text-xs text-[#94A3B8]">
                 Estimated band (0–9)
               </p>
-              <div className="mx-auto mt-4 h-2 w-full max-w-[8.5rem] overflow-hidden rounded-full bg-[#E8ECF2]">
+              <div className="mx-auto mt-4 h-2 w-full overflow-hidden rounded-full bg-[#E8ECF2]">
                 <div
                   className={`h-full rounded-full ${skill.bar}`}
                   style={{ width: `${fill}%` }}
