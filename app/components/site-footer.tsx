@@ -57,7 +57,7 @@ export function SiteFooter() {
       <div className="mx-auto max-w-7xl px-4 pt-12 pb-6 sm:px-6 lg:px-8 lg:pt-14">
         {/* Level 1: Brand · Sitemap · Social · App */}
         <div className="flex flex-col gap-8 lg:flex-row lg:items-stretch lg:gap-0">
-          <div className="min-w-0 lg:w-[13.5rem] lg:shrink-0 lg:pr-4 xl:w-[14.5rem] xl:pr-5">
+          <div className="min-w-0 text-center lg:w-[13.5rem] lg:shrink-0 lg:pr-4 lg:text-left xl:w-[14.5rem] xl:pr-5">
             <Link href="/" className="inline-flex items-center gap-2">
               <span className="relative size-8 overflow-hidden rounded-lg">
                 <Image
@@ -87,7 +87,39 @@ export function SiteFooter() {
             <h3 className="text-center text-[0.6875rem] font-bold uppercase tracking-[0.14em] text-[#60A5FA]">
               Sitemap
             </h3>
-            <ul className="mt-3 flex flex-nowrap items-stretch justify-center gap-0 overflow-x-auto pb-1 lg:overflow-visible lg:pb-0">
+            <div className="mt-3 flex flex-col items-center gap-3 lg:hidden">
+              <ul className="grid w-full max-w-[22rem] grid-cols-5 justify-items-center">
+                {SITEMAP.slice(0, 5).map((item) => (
+                  <li key={item.label} className="w-full">
+                    <Link
+                      href={item.href}
+                      className="mx-auto flex w-full max-w-[3.6rem] flex-col items-center gap-1 text-center text-[#93C5FD] transition hover:text-white"
+                    >
+                      <item.Icon />
+                      <span className="text-[0.625rem] font-medium leading-tight">
+                        {item.label}
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+              <ul className="grid w-full max-w-[18rem] grid-cols-4 justify-items-center">
+                {SITEMAP.slice(5).map((item) => (
+                  <li key={item.label} className="w-full">
+                    <Link
+                      href={item.href}
+                      className="mx-auto flex w-full max-w-[3.6rem] flex-col items-center gap-1 text-center text-[#93C5FD] transition hover:text-white"
+                    >
+                      <item.Icon />
+                      <span className="text-[0.625rem] font-medium leading-tight">
+                        {item.label}
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <ul className="mt-3 hidden flex-nowrap items-stretch justify-center gap-0 lg:flex">
               {SITEMAP.map((item, i) => (
                 <li
                   key={item.label}
@@ -119,10 +151,10 @@ export function SiteFooter() {
           />
 
           <div className="shrink-0 lg:px-4 xl:px-5">
-            <h3 className="text-[0.6875rem] font-bold uppercase tracking-[0.14em] text-[#60A5FA]">
+            <h3 className="text-center text-[0.6875rem] font-bold uppercase tracking-[0.14em] text-[#60A5FA] lg:text-left">
               Follow us
             </h3>
-            <div className="mt-3 grid grid-cols-2 gap-2">
+            <div className="mt-3 flex items-center justify-center gap-3 lg:grid lg:grid-cols-2 lg:justify-items-start lg:gap-2">
               {SOCIALS.map((social) => (
                 <a
                   key={social.label}
@@ -144,10 +176,10 @@ export function SiteFooter() {
           />
 
           <div className="shrink-0 lg:pl-4 xl:pl-5">
-            <h3 className="text-[0.6875rem] font-bold uppercase tracking-[0.14em] text-[#60A5FA]">
+            <h3 className="text-center text-[0.6875rem] font-bold uppercase tracking-[0.14em] text-[#60A5FA] lg:text-left">
               Download the app
             </h3>
-            <div className="mt-3 flex flex-col gap-2">
+            <div className="mt-3 flex flex-row flex-nowrap items-center justify-center gap-2 lg:flex-col lg:items-start">
               <ComingSoonStoreButton store="apple" />
               <ComingSoonStoreButton store="google" />
             </div>
@@ -238,7 +270,7 @@ export function SiteFooter() {
 function ComingSoonStoreButton({ store }: { store: "apple" | "google" }) {
   return (
     <div
-      className="inline-flex h-9 min-w-[9.75rem] items-center justify-center gap-2 rounded-lg border border-[#334155] bg-[#020617] px-2.5 text-center"
+      className="inline-flex h-9 min-w-0 max-w-[9.75rem] flex-1 items-center justify-center gap-2 rounded-lg border border-[#334155] bg-[#020617] px-2.5 text-center sm:min-w-[9.75rem] sm:flex-none"
       aria-label={`${store === "apple" ? "App Store" : "Google Play"} — Coming soon`}
     >
       {store === "apple" ? <AppleLogo /> : <PlayLogo />}
