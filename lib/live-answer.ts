@@ -7,6 +7,7 @@ export type LiveAnswer = {
   order: string[];
   text: string;
   words: number[];
+  pasteDetected: boolean;
 };
 
 export function emptyAnswer(item: ExamItem | null): LiveAnswer {
@@ -17,6 +18,7 @@ export function emptyAnswer(item: ExamItem | null): LiveAnswer {
     order: paragraphs.map((p) => String(p.id ?? p.label ?? "")).filter(Boolean),
     text: "",
     words: [],
+    pasteDetected: false,
   };
 }
 
@@ -106,14 +108,16 @@ export function isAnswerComplete(item: ExamItem, answer: LiveAnswer): boolean {
 
 export function buildResponse(item: ExamItem, answer: LiveAnswer): Record<string, unknown> {
   const type = item.type;
-  if (kindForType(type) === "writing" || type === "write_from_dictation") {
+  if (kindForType(type) === "writing") {
+    return { text: answer.text.trim(), pasteDetected: Boolean(answer.pasteDetected) };
+  }
+  if (type === "write_from_dictation") {
     return { text: answer.text.trim() };
   }
-  if (SINGLE.has(type)) return { selected: answer.selected[0] ?? "" };
-  if (MULTI.has(type) || type === "highlight_incorrect_words") {
-    return {
-      selected: type === "highlight_incorrect_words" ? answer.words : answer.selected,
-    };
+  if (SINGLE.has(type)) return { selected: answer.selected.slice(0, 1) };
+  if (MULTI.has(type)) return { selected: [...answer.selected] };
+  if (type === "highlight_incorrect_words") {
+    return { selected: [...answer.words].sort((a, b) => a - b) };
   }
   if (type === "reorder_paragraphs") return { order: answer.order };
   return { answers: { ...answer.answers } };

@@ -69,6 +69,10 @@ export function OnboardingGoalStep() {
       router.replace(ONBOARDING_ROUTES.exam);
       return;
     }
+    if (!state.purposeDone) {
+      router.replace(ONBOARDING_ROUTES.purpose);
+      return;
+    }
     if (!state.dailyMinutes) {
       router.replace(ONBOARDING_ROUTES.routine);
       return;
@@ -160,7 +164,7 @@ export function OnboardingGoalStep() {
 
   if (!ready) {
     return (
-      <OnboardingShell step={3} scrollable>
+      <OnboardingShell step={4} scrollable>
         <div className="flex flex-1 items-center justify-center text-sm text-[#64748b]">
           Loading…
         </div>
@@ -169,7 +173,7 @@ export function OnboardingGoalStep() {
   }
 
   return (
-    <OnboardingShell step={3} scrollable>
+    <OnboardingShell step={4} scrollable>
       <div className="flex min-h-0 flex-1 flex-col">
         <header className="shrink-0 text-center">
           <h1 className="text-balance text-[1.35rem] font-bold leading-[1.15] tracking-tight text-[#0F172A] sm:text-[1.65rem]">

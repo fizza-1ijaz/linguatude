@@ -28,6 +28,7 @@ export function DiagnosticWritingTest() {
   const [submitting, setSubmitting] = useState(false);
   const [sectionLeft, setSectionLeft] = useState(SECTION_SECONDS);
   const [response, setResponse] = useState("");
+  const [pasteDetected, setPasteDetected] = useState(false);
 
   useHideScrollbar();
 
@@ -40,6 +41,7 @@ export function DiagnosticWritingTest() {
     const state = readOnboardingState();
     if (
       !state.exam ||
+      !state.purposeDone ||
       !state.dailyMinutes ||
       !state.experienceDone ||
       !state.goalsDone ||
@@ -77,7 +79,7 @@ export function DiagnosticWritingTest() {
     if (submitting) return;
     setSubmitting(true);
     if (session.isLive) {
-      await session.submitWriting(response.trim());
+      await session.submitWriting(response.trim(), pasteDetected);
     }
     router.push(ONBOARDING_ROUTES.diagnosticSpeaking);
   }
@@ -112,6 +114,7 @@ export function DiagnosticWritingTest() {
               id="writing-response"
               value={response}
               onChange={(e) => setResponse(e.target.value)}
+              onPaste={() => setPasteDetected(true)}
               rows={14}
               placeholder="Begin typing your response here..."
               className="w-full resize-y rounded-xl border border-[#E5E7EB] bg-white px-4 py-3.5 text-sm leading-6 text-[#141B2B] outline-none transition placeholder:text-[#9CA3AF] focus:border-[#2b5ce6] focus:ring-2 focus:ring-[#2b5ce6]/20 sm:min-h-[18rem]"

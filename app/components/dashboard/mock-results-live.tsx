@@ -3,10 +3,16 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { collection, getDocs, query, where } from "firebase/firestore";
+import { collection, doc, getDoc, getDocs, query, where } from "firebase/firestore";
 import { DashboardShell } from "@/app/components/dashboard/dashboard-shell";
 import { auth, db } from "@/lib/firebase";
 import { finalizeMock, watchMockOutcome } from "@/lib/mock";
+import {
+  buildMockReview,
+  skillResultLabel,
+  tasksToReview,
+  type MockReview,
+} from "@/lib/mock-review";
 
 const MOCK_SESSION_KEY = "linguatude_mock_session_id";
 
@@ -60,16 +66,9 @@ export function MockResultsLoadingLive() {
   );
 }
 
-type ReviewRow = {
-  itemId: string;
-  type: string;
-  score: string;
-  note: string;
-};
-
 export function MockResultsLive() {
   const [result, setResult] = useState<Record<string, unknown> | null>(null);
-  const [rows, setRows] = useState<ReviewRow[]>([]);
+  const [review, setReview] = useState<MockReview | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -100,45 +99,31 @@ export function MockResultsLive() {
       }
       setResult(outcome.result);
     });
-    void getDocs(
-      query(
-        collection(db, "attempts"),
-        where("uid", "==", uid),
-        where("sessionId", "==", id),
-      ),
-    )
-      .then((snap) => {
-        const next: ReviewRow[] = [];
-        for (const docSnap of snap.docs) {
-          const data = docSnap.data();
-          const scores = (data.scores ?? {}) as Record<string, unknown>;
-          const score =
-            typeof scores.overall === "number"
-              ? String(scores.overall)
-              : typeof scores.score === "number"
-                ? `${scores.score}${typeof scores.maxScore === "number" ? ` / ${scores.maxScore}` : ""}`
-                : data.status === "scored"
-                  ? "Scored"
-                  : "Not scored";
-          const note =
-            typeof scores.explanation === "string"
-              ? scores.explanation
-              : Array.isArray(scores.improvements) && typeof scores.improvements[0] === "string"
-                ? scores.improvements[0]
-                : scores.correct === false
-                  ? "Review this answer."
-                  : "";
-          if (scores.correct === true && !note) continue;
-          next.push({
-            itemId: String(data.itemId ?? docSnap.id),
-            type: String(data.itemId ?? ""),
-            score,
-            note: note || "Look at this task again.",
-          });
-        }
-        setRows(next);
-      })
-      .catch(() => setRows([]));
+    void (async () => {
+      try {
+        const [sessionSnap, attemptSnap] = await Promise.all([
+          getDoc(doc(db, "sessions", id)),
+          getDocs(
+            query(
+              collection(db, "attempts"),
+              where("uid", "==", uid),
+              where("sessionId", "==", id),
+            ),
+          ),
+        ]);
+        const session = sessionSnap.exists()
+          ? (sessionSnap.data() as Record<string, unknown>)
+          : {};
+        setReview(
+          buildMockReview(
+            session,
+            attemptSnap.docs.map((row) => row.data() as Record<string, unknown>),
+          ),
+        );
+      } catch {
+        setReview({ parts: [] });
+      }
+    })();
     return () => unsub();
   }, []);
 
@@ -147,6 +132,7 @@ export function MockResultsLive() {
     result && typeof result.skills === "object" && result.skills
       ? (result.skills as Record<string, unknown>)
       : {};
+  const reviewParts = review?.parts.filter((part) => tasksToReview(part).length > 0) ?? [];
 
   return (
     <DashboardShell title="Mock results" contentBgClassName="bg-white">
@@ -165,27 +151,50 @@ export function MockResultsLive() {
           {Object.entries(skills).map(([skill, value]) => (
             <div key={skill} className="rounded-xl border border-[#E2E8F0] p-4">
               <p className="text-xs font-semibold uppercase text-[#64748B]">{skill}</p>
-              <p className="mt-1 text-xl font-bold">
-                {typeof value === "number" ? value : "—"}
-              </p>
+              <p className="mt-1 text-xl font-bold">{skillResultLabel(value)}</p>
             </div>
           ))}
         </section>
         <section className="rounded-2xl border border-[#E2E8F0] p-5">
           <h2 className="text-base font-bold text-[#141B2B]">What to work on</h2>
-          {rows.length === 0 ? (
+          {review == null ? (
+            <p className="mt-2 text-sm text-[#64748B]">Loading the tasks from this test…</p>
+          ) : reviewParts.length === 0 ? (
             <p className="mt-2 text-sm text-[#64748B]">
               No missed or unscored tasks were stored for this test.
             </p>
           ) : (
-            <ul className="mt-3 space-y-2">
-              {rows.map((row) => (
-                <li key={row.itemId} className="rounded-xl bg-[#F8FAFC] px-3 py-2 text-sm">
-                  <span className="font-semibold">{row.score}</span>
-                  <span className="text-[#475569]"> · {row.note}</span>
-                </li>
+            <div className="mt-3 space-y-4">
+              {reviewParts.map((part) => (
+                <div key={part.key || part.title}>
+                  <h3 className="text-sm font-semibold text-[#141B2B]">{part.title}</h3>
+                  <ul className="mt-2 space-y-2">
+                    {tasksToReview(part).map((task) => (
+                      <li key={task.itemId || task.type} className="rounded-xl bg-[#F8FAFC] px-3 py-2 text-sm">
+                        <p className="font-semibold text-[#141B2B]">{task.title}</p>
+                        <p className="text-[#475569]">
+                          {task.status === "notAnswered"
+                            ? "Not answered."
+                            : task.status === "notScored"
+                              ? "Not scored yet."
+                              : task.score != null && task.maxScore != null
+                                ? `${task.score} / ${task.maxScore}`
+                                : "Scored"}
+                        </p>
+                        {task.improvements[0] ? (
+                          <p className="mt-1 text-[#475569]">{task.improvements[0]}</p>
+                        ) : null}
+                        {task.suggestions[0] ? (
+                          <p className="mt-1 text-[#475569]">
+                            “{task.suggestions[0].original}” → “{task.suggestions[0].better}”
+                          </p>
+                        ) : null}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               ))}
-            </ul>
+            </div>
           )}
         </section>
         <Link href="/dashboard/mock" className="inline-flex text-sm font-semibold text-[#2b5ce6]">

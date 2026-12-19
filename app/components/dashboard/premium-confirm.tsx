@@ -3,8 +3,10 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useState, type ReactNode } from "react";
+import { CurrencySelect, usePriceCurrency } from "@/app/components/currency-select";
 import { DashboardShell } from "@/app/components/dashboard/dashboard-shell";
 import { startStripeCheckout } from "@/lib/functions-billing";
+import { formatLaunchPrice, formatRegularPrice } from "@/lib/pricing";
 
 function PremiumConfirmInner() {
   const params = useSearchParams();
@@ -12,6 +14,7 @@ function PremiumConfirmInner() {
   const [showCloseTip, setShowCloseTip] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [currency, setCurrency] = usePriceCurrency();
 
   async function confirmCheckout() {
     setBusy(true);
@@ -29,13 +32,22 @@ function PremiumConfirmInner() {
     }
   }
 
-  const price = plan === "annual" ? "$24.99" : "$3.99";
+  const paidPlan = plan === "annual" ? "yearly" : "monthly";
+  const price = formatLaunchPrice(currency, paidPlan);
+  const regular = formatRegularPrice(currency, paidPlan);
   const period = plan === "annual" ? "/year" : "/month";
   const billingLabel = plan === "annual" ? "Annual" : "Monthly";
   const renewText =
     plan === "annual"
-      ? "$24.99 every year until cancelled"
-      : "$3.99 every month until cancelled";
+      ? `${price} every year until cancelled`
+      : `${price} every month until cancelled`;
+  const firstCharge = new Date();
+  firstCharge.setDate(firstCharge.getDate() + 7);
+  const firstChargeLabel = firstCharge.toLocaleDateString(undefined, {
+    weekday: "long",
+    day: "numeric",
+    month: "short",
+  });
 
   return (
     <DashboardShell
@@ -66,7 +78,11 @@ function PremiumConfirmInner() {
           <StarOutline />
         </div>
 
-        <div className="mt-6 flex w-full items-center justify-between gap-3 rounded-2xl border border-[#E2E8F0] px-4 py-4">
+        <div className="mt-6 flex w-full justify-end">
+          <CurrencySelect value={currency} onChange={setCurrency} />
+        </div>
+
+        <div className="mt-4 flex w-full items-center justify-between gap-3 rounded-2xl border border-[#E2E8F0] px-4 py-4">
           <div className="flex min-w-0 items-center gap-3">
             <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-[#DBEAFE] text-[#1D4ED8]">
               <CrownIcon />
@@ -77,6 +93,7 @@ function PremiumConfirmInner() {
               </p>
               <div className="mt-1.5 flex flex-wrap items-center gap-2">
                 <p className="text-sm">
+                  <span className="mr-1.5 text-[#94A3B8] line-through">{regular}</span>
                   <span className="font-bold text-[#141B2B]">{price}</span>
                   <span className="text-[#64748B]"> {period}</span>
                 </p>
@@ -115,7 +132,9 @@ function PremiumConfirmInner() {
               icon={<BoltCardIcon />}
               left={<span className="font-semibold text-[#475569]">First charge:</span>}
               right={
-                <span className="font-bold text-[#141B2B]">Thursday, 29 May {price}</span>
+                <span className="font-bold text-[#141B2B]">
+                  {firstChargeLabel} {price}
+                </span>
               }
             />
             <BillingRow

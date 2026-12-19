@@ -10,7 +10,7 @@ import { readOnboardingState } from "@/app/components/onboarding/onboarding-stat
 import { useDashboardExam } from "@/app/components/dashboard/use-dashboard-exam";
 import { getUserDisplayName } from "@/lib/auth";
 import { toDashboardExamId } from "@/lib/exam-ids";
-import { practiceHref } from "@/lib/practice-catalog";
+import { practiceHref, queueTaskTitle } from "@/lib/practice-catalog";
 
 const STORAGE_KEY = "linguatude_daily_goal_modal_dismissed";
 
@@ -236,7 +236,7 @@ export function DashboardHome() {
                   ) : null}
                   {queue.map((task, index) => ({
                         skill: task.skill.toUpperCase(),
-                        title: task.type.replace(/_/g, " "),
+                        title: queueTaskTitle(task.type, task.skill),
                         minutes: `${task.minutes} MIN`,
                         level: task.reason === "balanced" ? "Today" : "Recommended",
                         status: index === 0 ? ("start" as const) : ("next" as const),

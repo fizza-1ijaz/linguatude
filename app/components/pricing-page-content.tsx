@@ -7,25 +7,30 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useState } from "react";
 import { Reveal, Stagger, StaggerItem } from "@/app/components/marketing-motion";
 import { useAuth } from "@/app/components/auth-provider";
+import { CurrencySelect, usePriceCurrency } from "@/app/components/currency-select";
 import { getPricingPlans, type PricingExamId } from "@/lib/content";
 import { startStripeCheckout } from "@/lib/functions-billing";
+import {
+  formatLaunchPrice,
+  formatMoney,
+  formatRegularPrice,
+  type PriceCurrency,
+} from "@/lib/pricing";
 
 type Plan = ReturnType<typeof getPricingPlans>["exams"]["pte"]["plans"][number];
 
-function formatPrice(plan: Plan): string {
-  if (typeof plan.price === "number") {
-    return plan.price % 1 === 0 ? String(plan.price) : plan.price.toFixed(2);
+function planLaunch(plan: Plan, currency: PriceCurrency): string {
+  if (plan.id === "monthly" || plan.id === "yearly") {
+    return formatLaunchPrice(currency, plan.id);
   }
-  if ("priceDisplay" in plan && typeof plan.priceDisplay === "string") {
-    return plan.priceDisplay;
-  }
-  return "—";
+  return formatMoney(typeof plan.price === "number" ? plan.price : 0, currency);
 }
 
 export function PricingPageContent() {
   const data = getPricingPlans();
   const examIds = Object.keys(data.exams) as PricingExamId[];
   const [examId, setExamId] = useState<PricingExamId>("pte");
+  const [currency, setCurrency] = usePriceCurrency();
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
   const [checkoutBusy, setCheckoutBusy] = useState<string | null>(null);
   const exam = data.exams[examId];
@@ -130,6 +135,12 @@ export function PricingPageContent() {
               })}
             </div>
           </StaggerItem>
+
+          <StaggerItem>
+            <div className="mt-4">
+              <CurrencySelect value={currency} onChange={setCurrency} />
+            </div>
+          </StaggerItem>
         </Stagger>
       </section>
 
@@ -214,14 +225,21 @@ export function PricingPageContent() {
                         {plan.name}
                       </h3>
 
-                      <p className="mt-4 flex items-baseline gap-1.5">
-                        <span className="text-4xl font-extrabold tracking-tight text-[#191c1f]">
-                          ${formatPrice(plan)}
-                        </span>
-                        <span className="text-sm font-medium text-[#464557]">
-                          {plan.priceSuffix}
-                        </span>
-                      </p>
+                      <div className="mt-4">
+                        {plan.id === "monthly" || plan.id === "yearly" ? (
+                          <p className="text-sm font-medium text-[#94A3B8] line-through">
+                            {formatRegularPrice(currency, plan.id)}
+                          </p>
+                        ) : null}
+                        <p className="mt-1 flex flex-wrap items-baseline gap-1.5">
+                          <span className="text-3xl font-extrabold tracking-tight text-[#191c1f] sm:text-4xl">
+                            {planLaunch(plan, currency)}
+                          </span>
+                          <span className="text-sm font-medium text-[#464557]">
+                            {plan.priceSuffix}
+                          </span>
+                        </p>
+                      </div>
 
                       <ul className="mt-6 flex flex-1 flex-col gap-3">
                         {plan.features.map((feature) => (

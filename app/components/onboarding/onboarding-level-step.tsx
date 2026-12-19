@@ -47,6 +47,10 @@ export function OnboardingLevelStep() {
       router.replace(ONBOARDING_ROUTES.exam);
       return;
     }
+    if (!state.purposeDone) {
+      router.replace(ONBOARDING_ROUTES.purpose);
+      return;
+    }
     setMinutes(state.dailyMinutes);
   }, [router]);
 
@@ -63,7 +67,7 @@ export function OnboardingLevelStep() {
   }
 
   return (
-    <OnboardingShell step={2}>
+    <OnboardingShell step={3}>
       <div className="flex min-h-0 flex-1 flex-col">
         <header className="shrink-0 text-center">
           <h1 className="text-balance text-[1.35rem] font-bold leading-[1.15] tracking-tight text-[#0F172A] sm:text-[1.75rem]">

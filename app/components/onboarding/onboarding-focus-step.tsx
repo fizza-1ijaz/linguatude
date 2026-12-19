@@ -55,6 +55,7 @@ export function OnboardingFocusStep() {
     if (
       !state.exam ||
       state.exam === "ukvi" ||
+      !state.purposeDone ||
       !state.dailyMinutes ||
       !state.experienceDone ||
       !state.goalsDone ||
@@ -81,7 +82,7 @@ export function OnboardingFocusStep() {
 
   if (!ready) {
     return (
-      <OnboardingShell step={6} scrollable>
+      <OnboardingShell step={7} scrollable>
         <div className="flex flex-1 items-center justify-center text-sm text-[#64748b]">
           Loading…
         </div>
@@ -90,7 +91,7 @@ export function OnboardingFocusStep() {
   }
 
   return (
-    <OnboardingShell step={6} scrollable>
+    <OnboardingShell step={7} scrollable>
       <div className="flex min-h-0 flex-1 flex-col">
         <header className="shrink-0 text-center">
           <h1 className="text-balance text-[1.25rem] font-bold leading-[1.15] tracking-tight text-[#0F172A] sm:text-[1.5rem]">

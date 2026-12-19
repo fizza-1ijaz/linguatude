@@ -130,6 +130,26 @@ export async function submitAndScoreWriting(input: {
   return attemptId;
 }
 
+/** Mock writing: save the answer, then mark on the server without blocking the test. */
+export async function saveMockWriting(input: {
+  examId: string;
+  itemId: string;
+  sessionId: string;
+  response: Record<string, unknown>;
+}): Promise<string> {
+  const attemptId = await createAttempt({
+    examId: input.examId,
+    itemId: input.itemId,
+    mode: "mock",
+    sessionId: input.sessionId,
+    response: input.response,
+  });
+  void callScoreWritingAttempt(attemptId).catch((err) => {
+    console.warn("mock writing marking:", err);
+  });
+  return attemptId;
+}
+
 /**
  * Speaking: create empty attempt, then upload WAV/webm to
  * `audio/{uid}/{attemptId}.*`. Client does NOT patch the attempt —

@@ -2,7 +2,14 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { CurrencySelect, usePriceCurrency } from "@/app/components/currency-select";
 import { DashboardShell } from "@/app/components/dashboard/dashboard-shell";
+import {
+  formatLaunchPrice,
+  formatRegularPrice,
+  yearlyMonthlyEquivalent,
+  yearlySavePercent,
+} from "@/lib/pricing";
 
 const FEATURES = [
   "100 AI Speaking + Writing attempts / month",
@@ -18,6 +25,9 @@ type Plan = "monthly" | "annual";
 export function PremiumPurchase() {
   const [plan, setPlan] = useState<Plan>("annual");
   const [showCloseTip, setShowCloseTip] = useState(false);
+  const [currency, setCurrency] = usePriceCurrency();
+  const monthlyLaunch = formatLaunchPrice(currency, "monthly");
+  const yearlyLaunch = formatLaunchPrice(currency, "yearly");
 
   return (
     <DashboardShell
@@ -58,7 +68,11 @@ export function PremiumPurchase() {
           Upgrade to Premium to continue.
         </p>
 
-        <div className="mt-8 grid w-full grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
+        <div className="mt-6">
+          <CurrencySelect value={currency} onChange={setCurrency} />
+        </div>
+
+        <div className="mt-4 grid w-full grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
           <button
             type="button"
             onClick={() => setPlan("monthly")}
@@ -72,8 +86,11 @@ export function PremiumPurchase() {
               <Radio checked={plan === "monthly"} />
               <span className="text-base font-semibold text-[#141B2B]">Monthly</span>
             </div>
-            <p className="mt-3">
-              <span className="text-3xl font-bold tabular-nums text-[#141B2B]">$3.99</span>
+            <p className="mt-3 text-sm text-[#94A3B8] line-through">
+              {formatRegularPrice(currency, "monthly")}
+            </p>
+            <p>
+              <span className="text-3xl font-bold tabular-nums text-[#141B2B]">{monthlyLaunch}</span>
               <span className="text-sm text-[#64748B]"> /month</span>
             </p>
             <div className="mt-4 flex justify-center">
@@ -99,14 +116,19 @@ export function PremiumPurchase() {
               <Radio checked={plan === "annual"} />
               <span className="text-base font-semibold text-[#141B2B]">Annual</span>
             </div>
-            <p className="mt-3">
-              <span className="text-3xl font-bold tabular-nums text-[#141B2B]">$24.99</span>
+            <p className="mt-3 text-sm text-[#94A3B8] line-through">
+              {formatRegularPrice(currency, "yearly")}
+            </p>
+            <p>
+              <span className="text-3xl font-bold tabular-nums text-[#141B2B]">{yearlyLaunch}</span>
               <span className="text-sm text-[#64748B]"> /year</span>
             </p>
-            <p className="mt-1 text-xs text-[#94A3B8]">(only $2.08/month)</p>
+            <p className="mt-1 text-xs text-[#94A3B8]">
+              (only {yearlyMonthlyEquivalent(currency)}/month)
+            </p>
             <div className="mt-3 flex flex-wrap justify-center gap-2">
               <span className="rounded-full bg-[#DCFCE7] px-3 py-1 text-xs font-bold text-[#15803D]">
-                Save 48%
+                Save {yearlySavePercent(currency)}%
               </span>
               <span className="rounded-full bg-[#DBEAFE] px-3 py-1 text-xs font-bold text-[#2563EB]">
                 7-day free trial
@@ -156,7 +178,7 @@ export function PremiumPurchase() {
         </Link>
 
         <p className="mt-3 max-w-md text-center text-xs leading-5 text-[#94A3B8]">
-          Then {plan === "annual" ? "$24.99/year" : "$3.99/month"}. Cancel before{" "}
+          Then {plan === "annual" ? `${yearlyLaunch}/year` : `${monthlyLaunch}/month`}. Cancel before{" "}
           <span className="text-[#2b5ce6]">31 Aug 2026</span> to avoid charge. Trial
           requires a payment method. Your trial ends after 7 days unless cancelled.
         </p>

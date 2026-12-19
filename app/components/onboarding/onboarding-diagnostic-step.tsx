@@ -47,6 +47,7 @@ export function OnboardingDiagnosticStep() {
     if (
       !state.exam ||
       state.exam === "ukvi" ||
+      !state.purposeDone ||
       !state.dailyMinutes ||
       !state.experienceDone ||
       !state.goalsDone ||
@@ -114,7 +115,7 @@ export function OnboardingDiagnosticStep() {
   }
 
   return (
-    <OnboardingShell step={7}>
+    <OnboardingShell step={8}>
       <div className="flex min-h-0 flex-1 flex-col">
         <header className="shrink-0 text-center">
           <h1 className="text-balance text-[1.35rem] font-bold leading-tight text-[#111827] sm:text-[1.65rem]">

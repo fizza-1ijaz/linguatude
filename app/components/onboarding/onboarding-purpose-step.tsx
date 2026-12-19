@@ -32,7 +32,7 @@ export function OnboardingPurposeStep() {
 
   function continueNext() {
     if (!canContinue || !selected) return;
-    writeOnboardingState({});
+    writeOnboardingState({ purposeDone: true });
     try {
       window.localStorage.setItem(
         "linguatude_onboarding_purpose",

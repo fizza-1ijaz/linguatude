@@ -11,6 +11,7 @@ import {
 import { useDashboardExam } from "@/app/components/dashboard/use-dashboard-exam";
 import { toDashboardExamId } from "@/lib/exam-ids";
 import { getStudyPlan, type StudyPlanInfo } from "@/lib/plan";
+import { practiceHref, queueTaskTitle } from "@/lib/practice-catalog";
 
 const DAY_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
 
@@ -137,7 +138,8 @@ export function ProgressPlanReview() {
                     when: index === 0 ? "Today" : "Next",
                     days: `${typeof task.minutes === "number" ? task.minutes : 10} min`,
                     tone: (index === 0 ? "blue" : "green") as "blue" | "green",
-                    task: String(task.type ?? "Practice").replace(/_/g, " "),
+                    task: queueTaskTitle(String(task.type ?? ""), String(task.skill ?? "")),
+                    href: practiceHref(String(task.type ?? ""), examId),
                     detail: `${String(task.skill ?? "skill")} · ${String(task.reason ?? "balanced")}`,
                     tag: String(task.skill ?? "task"),
                   }))
@@ -149,13 +151,15 @@ export function ProgressPlanReview() {
                     task: plan?.restDay ? "Rest day" : "No tasks queued",
                     detail: "The server builds today's queue from your plan.",
                     tag: "Plan",
+                    href: "/dashboard",
                   },
                 ]
             ).map((row) => {
               const tone = TONE[row.tone];
               return (
-                <div
+                <Link
                   key={`${row.when}-${row.task}-${row.days}`}
+                  href={"href" in row && row.href ? row.href : "/dashboard"}
                   className="flex flex-wrap items-center gap-3 py-4 sm:flex-nowrap sm:gap-4"
                 >
                   <div className="flex w-full items-center gap-2.5 sm:w-36">
@@ -188,7 +192,7 @@ export function ProgressPlanReview() {
                   <span className="text-[#CBD5E1]" aria-hidden>
                     ›
                   </span>
-                </div>
+                </Link>
               );
             })}
           </div>

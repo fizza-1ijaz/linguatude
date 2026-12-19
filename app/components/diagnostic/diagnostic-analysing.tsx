@@ -12,8 +12,8 @@ import {
 } from "@/app/components/onboarding/onboarding-state";
 import { useDiagnosticSession } from "@/app/components/diagnostic/diagnostic-session-context";
 
-const ANALYSIS_MS = 5000;
-const REDIRECT_SECONDS = 3;
+const ANALYSIS_MS = 60000;
+const SLOW_MS = 90000;
 
 const STEPPER = [
   { id: "listening", label: "Listening", status: "completed" as const },
@@ -52,7 +52,7 @@ export function DiagnosticAnalysing() {
   const session = useDiagnosticSession();
   const [ready, setReady] = useState(false);
   const [progress, setProgress] = useState(0);
-  const [redirectLeft, setRedirectLeft] = useState<number | null>(null);
+  const [slow, setSlow] = useState(false);
   const redirected = useRef(false);
   const finalizeStarted = useRef(false);
 
@@ -62,6 +62,7 @@ export function DiagnosticAnalysing() {
     const state = readOnboardingState();
     if (
       !state.exam ||
+      !state.purposeDone ||
       !state.dailyMinutes ||
       !state.experienceDone ||
       !state.goalsDone ||
@@ -88,19 +89,12 @@ export function DiagnosticAnalysing() {
     let frame = 0;
 
     const tick = (now: number) => {
-      const liveDone =
-        session.finalizePhase === "done" || session.finalizePhase === "failed";
-      const t = liveDone
-        ? 1
-        : Math.min(1, (now - start) / ANALYSIS_MS);
+      const liveDone = session.finalizePhase === "done";
+      const t = liveDone ? 1 : Math.min(0.92, (now - start) / ANALYSIS_MS);
       const eased = 1 - Math.pow(1 - t, 2.2);
       setProgress(Math.round(eased * 100));
-      if (t < 1) {
-        frame = window.requestAnimationFrame(tick);
-      } else {
-        setProgress(100);
-        setRedirectLeft(REDIRECT_SECONDS);
-      }
+      if (!liveDone) frame = window.requestAnimationFrame(tick);
+      else setProgress(100);
     };
 
     frame = window.requestAnimationFrame(tick);
@@ -108,19 +102,17 @@ export function DiagnosticAnalysing() {
   }, [ready, session.finalizePhase]);
 
   useEffect(() => {
-    if (redirectLeft == null) return;
-    if (redirectLeft <= 0) {
-      if (!redirected.current) {
-        redirected.current = true;
-        router.push(ONBOARDING_ROUTES.diagnosticResults);
-      }
-      return;
-    }
-    const id = window.setTimeout(() => {
-      setRedirectLeft((s) => (s == null ? null : s - 1));
-    }, 1000);
+    if (!ready) return;
+    setSlow(false);
+    const id = window.setTimeout(() => setSlow(true), SLOW_MS);
     return () => window.clearTimeout(id);
-  }, [redirectLeft, router]);
+  }, [ready, session.finalizePhase]);
+
+  useEffect(() => {
+    if (!ready || session.finalizePhase !== "done" || redirected.current) return;
+    redirected.current = true;
+    router.push(ONBOARDING_ROUTES.diagnosticResults);
+  }, [ready, router, session.finalizePhase]);
 
   if (!ready) {
     return (
@@ -130,12 +122,14 @@ export function DiagnosticAnalysing() {
     );
   }
 
-  const countdown =
-    redirectLeft == null ? REDIRECT_SECONDS : Math.max(0, redirectLeft);
-  const ringProgress =
-    redirectLeft == null
-      ? 0
-      : ((REDIRECT_SECONDS - redirectLeft) / REDIRECT_SECONDS) * 100;
+  const failed = session.finalizePhase === "failed";
+  const stuck = failed || slow;
+
+  function tryAgain() {
+    setSlow(false);
+    redirected.current = false;
+    void session.finalize(true);
+  }
 
   return (
     <DiagnosticTestShell
@@ -149,20 +143,34 @@ export function DiagnosticAnalysing() {
             <div className="flex max-w-3xl items-start gap-2.5 text-sm text-[#475569]">
               <InfoCircleIcon className="mt-0.5 size-4 shrink-0 text-[#2b5ce6]" />
               <p>
-                Please don&apos;t close or refresh the page. You will be
-                redirected automatically.
+                {stuck
+                  ? failed
+                    ? session.finalizeMessage ??
+                      "We couldn't complete the analysis. Please try again."
+                    : "This is taking longer than usual. You can try again or continue to your study plan."
+                  : "This can take up to a minute. Please don't close or refresh the page."}
               </p>
             </div>
-            <div className="inline-flex items-center gap-3 rounded-xl border border-[#BFDBFE] bg-white px-3.5 py-2.5 shadow-sm">
-              <p className="text-sm font-medium text-[#334155]">
-                Redirecting to results in{" "}
-                <span className="font-bold tabular-nums text-[#2b5ce6]">
-                  {String(countdown).padStart(2, "0")}
-                </span>{" "}
-                seconds.
-              </p>
-              <CountdownRing progress={ringProgress} label={countdown} />
-            </div>
+            {stuck ? (
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={tryAgain}
+                  className="inline-flex h-10 items-center rounded-xl bg-[#2b5ce6] px-4 text-sm font-semibold text-white"
+                >
+                  Try again
+                </button>
+                <button
+                  type="button"
+                  onClick={() => router.push(ONBOARDING_ROUTES.diagnosticPlan)}
+                  className="inline-flex h-10 items-center rounded-xl border border-[#BFDBFE] px-4 text-sm font-semibold text-[#2b5ce6]"
+                >
+                  Continue to my study plan
+                </button>
+              </div>
+            ) : (
+              <p className="text-sm font-medium text-[#334155]">Analysing your answers…</p>
+            )}
           </div>
         </footer>
       }

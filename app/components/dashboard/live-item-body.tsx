@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ExamItem } from "@/lib/diagnostic";
 import {
   answerIds,
@@ -136,6 +136,11 @@ function AnswerFields({
 }) {
   const type = item.type;
   const p = item.payload;
+  const pasteRef = useRef(false);
+
+  useEffect(() => {
+    pasteRef.current = Boolean(answer.pasteDetected);
+  }, [item.id, answer.pasteDetected]);
 
   if (
     type === "essay" ||
@@ -149,7 +154,17 @@ function AnswerFields({
       <textarea
         value={answer.text}
         disabled={disabled}
-        onChange={(e) => onChange({ ...answer, text: e.target.value })}
+        onChange={(e) =>
+          onChange({
+            ...answer,
+            text: e.target.value,
+            pasteDetected: pasteRef.current || answer.pasteDetected,
+          })
+        }
+        onPaste={() => {
+          pasteRef.current = true;
+          onChange({ ...answer, pasteDetected: true });
+        }}
         rows={type === "write_from_dictation" ? 3 : 12}
         placeholder="Type your answer"
         className="w-full rounded-xl border border-[#E2E8F0] px-4 py-3 text-sm leading-6 outline-none focus:border-[#2b5ce6]"

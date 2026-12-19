@@ -38,6 +38,7 @@ export function OnboardingDaysStep() {
     if (
       !state.exam ||
       state.exam === "ukvi" ||
+      !state.purposeDone ||
       !state.dailyMinutes ||
       !state.experienceDone ||
       !state.goalsDone
@@ -69,7 +70,7 @@ export function OnboardingDaysStep() {
 
   if (!ready) {
     return (
-      <OnboardingShell step={5}>
+      <OnboardingShell step={6}>
         <div className="flex flex-1 items-center justify-center text-sm text-[#64748b]">
           Loading…
         </div>
@@ -78,7 +79,7 @@ export function OnboardingDaysStep() {
   }
 
   return (
-    <OnboardingShell step={5}>
+    <OnboardingShell step={6}>
       <div className="flex min-h-0 flex-1 flex-col">
         <header className="shrink-0 text-center">
           <h1 className="text-balance text-[1.35rem] font-bold leading-[1.15] tracking-tight text-[#0F172A] sm:text-[1.65rem]">

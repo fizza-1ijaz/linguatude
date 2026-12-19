@@ -60,6 +60,7 @@ export function DiagnosticSpeakingTest() {
     const state = readOnboardingState();
     if (
       !state.exam ||
+      !state.purposeDone ||
       !state.dailyMinutes ||
       !state.experienceDone ||
       !state.goalsDone ||

@@ -1,13 +1,5 @@
-import type { Metadata } from "next";
-import { DashboardHomeKeepGoing } from "@/app/components/dashboard/dashboard-home-keep-going";
-
-export const metadata: Metadata = {
-  title: "Home — Keep Going | Linguatude",
-  description:
-    "Dashboard empty state when there is not enough progress data yet.",
-  robots: { index: false, follow: false },
-};
+import { redirect } from "next/navigation";
 
 export default function KeepGoingPage() {
-  return <DashboardHomeKeepGoing />;
+  redirect("/dashboard");
 }

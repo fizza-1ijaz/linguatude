@@ -12,6 +12,8 @@ import { openStripePortal } from "@/lib/functions-billing";
 import {
   ensureEntitlement,
   entitlementLabel,
+  periodEndLabel,
+  periodEndText,
   remainingAi,
   remainingMocks,
   watchEntitlement,
@@ -79,6 +81,7 @@ function ManageView() {
   const aiLeft = remainingAi(ent);
   const mocksLeft = remainingMocks(ent);
   const examName = exam === "pte" ? "PTE" : "IELTS";
+  const period = periodEndText(ent);
 
   async function manageBilling() {
     setPortalError(null);
@@ -109,6 +112,11 @@ function ManageView() {
                   ? "Loading allowances…"
                   : `${aiLeft} AI attempts left · ${mocksLeft ?? 0} full mocks left`}
               </p>
+              {period ? (
+                <p className="mt-1 text-sm text-[#64748B]">
+                  {periodEndLabel(ent?.state)} {period}
+                </p>
+              ) : null}
             </div>
           </div>
         </div>

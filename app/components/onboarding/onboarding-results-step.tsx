@@ -5,8 +5,6 @@ import { useRouter } from "next/navigation";
 import { OnboardingWideShell } from "@/app/components/onboarding/onboarding-wide-shell";
 import {
   type ExamChoice,
-  DIAGNOSTIC_ESTIMATED_BANDS,
-  DIAGNOSTIC_ESTIMATED_PTE_SCORES,
   ESTIMATE_DISCLAIMER,
   ONBOARDING_ROUTES,
   readOnboardingState,
@@ -51,7 +49,7 @@ const IELTS_SKILLS = [
 type PteRow = {
   key: "overall" | "reading" | "writing" | "listening" | "speaking";
   label: string;
-  score: number;
+  score: number | null;
   Icon: (props: { className?: string }) => React.ReactNode;
   iconBg: string;
   iconColor: string;
@@ -62,7 +60,7 @@ const PTE_ROWS: PteRow[] = [
   {
     key: "overall",
     label: "Estimated Overall Score",
-    score: DIAGNOSTIC_ESTIMATED_PTE_SCORES.overall,
+    score: null,
     Icon: OverallDocIcon,
     iconBg: "bg-[#EDE9FE]",
     iconColor: "text-[#7C3AED]",
@@ -71,7 +69,7 @@ const PTE_ROWS: PteRow[] = [
   {
     key: "reading",
     label: "Reading",
-    score: DIAGNOSTIC_ESTIMATED_PTE_SCORES.reading!,
+    score: null,
     Icon: BookIcon,
     iconBg: "bg-[#DBEAFE]",
     iconColor: "text-[#2b5ce6]",
@@ -80,7 +78,7 @@ const PTE_ROWS: PteRow[] = [
   {
     key: "writing",
     label: "Writing",
-    score: DIAGNOSTIC_ESTIMATED_PTE_SCORES.writing!,
+    score: null,
     Icon: PencilIcon,
     iconBg: "bg-[#FEF3C7]",
     iconColor: "text-[#D97706]",
@@ -89,7 +87,7 @@ const PTE_ROWS: PteRow[] = [
   {
     key: "listening",
     label: "Listening",
-    score: DIAGNOSTIC_ESTIMATED_PTE_SCORES.listening!,
+    score: null,
     Icon: HeadphonesIcon,
     iconBg: "bg-[#E0E9FF]",
     iconColor: "text-[#6366F1]",
@@ -98,7 +96,7 @@ const PTE_ROWS: PteRow[] = [
   {
     key: "speaking",
     label: "Speaking",
-    score: DIAGNOSTIC_ESTIMATED_PTE_SCORES.speaking!,
+    score: null,
     Icon: MicIcon,
     iconBg: "bg-[#FFE4E6]",
     iconColor: "text-[#E11D48]",
@@ -122,6 +120,7 @@ export function OnboardingResultsStep() {
     const state = readOnboardingState();
     if (
       !state.exam ||
+      !state.purposeDone ||
       !state.dailyMinutes ||
       !state.experienceDone ||
       !state.goalsDone ||
@@ -146,62 +145,51 @@ export function OnboardingResultsStep() {
   const isPte = exam === "pte";
   const live = session.result;
 
+  const rangeText = (
+    range: { low: number; high: number } | null | undefined,
+    pte: boolean,
+  ) => {
+    if (!range) return null;
+    return pte
+      ? `${Math.round(range.low)}–${Math.round(range.high)}`
+      : `${range.low.toFixed(1)}–${range.high.toFixed(1)}`;
+  };
   const mid = (range: { low: number; high: number } | null | undefined) =>
     range ? (range.low + range.high) / 2 : null;
-  const num = (v: number | null | undefined, fallback: number) =>
-    typeof v === "number" ? v : fallback;
 
   const ieltsBands = {
-    reading: num(
-      mid(live?.skills.reading) ?? DIAGNOSTIC_ESTIMATED_BANDS.reading,
-      6,
-    ),
-    writing: num(
-      mid(live?.skills.writing) ?? DIAGNOSTIC_ESTIMATED_BANDS.writing,
-      6,
-    ),
-    listening: num(
-      mid(live?.skills.listening) ?? DIAGNOSTIC_ESTIMATED_BANDS.listening,
-      6,
-    ),
-    speaking: num(
-      mid(live?.skills.speaking) ?? DIAGNOSTIC_ESTIMATED_BANDS.speaking,
-      6,
-    ),
+    reading: rangeText(live?.skills.reading, false),
+    writing: rangeText(live?.skills.writing, false),
+    listening: rangeText(live?.skills.listening, false),
+    speaking: rangeText(live?.skills.speaking, false),
+    mids: {
+      reading: mid(live?.skills.reading),
+      writing: mid(live?.skills.writing),
+      listening: mid(live?.skills.listening),
+      speaking: mid(live?.skills.speaking),
+    },
   };
 
   const pteScores = {
-    overall: num(
-      mid(live?.overall) ?? DIAGNOSTIC_ESTIMATED_PTE_SCORES.overall,
-      65,
-    ),
-    reading: num(
-      mid(live?.skills.reading) ?? DIAGNOSTIC_ESTIMATED_PTE_SCORES.reading,
-      65,
-    ),
-    writing: num(
-      mid(live?.skills.writing) ?? DIAGNOSTIC_ESTIMATED_PTE_SCORES.writing,
-      65,
-    ),
-    listening: num(
-      mid(live?.skills.listening) ?? DIAGNOSTIC_ESTIMATED_PTE_SCORES.listening,
-      65,
-    ),
-    speaking: num(
-      mid(live?.skills.speaking) ?? DIAGNOSTIC_ESTIMATED_PTE_SCORES.speaking,
-      65,
-    ),
+    overall: rangeText(live?.overall, true),
+    reading: rangeText(live?.skills.reading, true),
+    writing: rangeText(live?.skills.writing, true),
+    listening: rangeText(live?.skills.listening, true),
+    speaking: rangeText(live?.skills.speaking, true),
+    mids: {
+      overall: mid(live?.overall),
+      reading: mid(live?.skills.reading),
+      writing: mid(live?.skills.writing),
+      listening: mid(live?.skills.listening),
+      speaking: mid(live?.skills.speaking),
+    },
   };
 
-  const strength =
-    live?.strengths[0] ??
-    "Listening is currently your strongest skill.";
-  const weakness =
-    live?.weaknesses[0] ??
-    "Writing is the area where focused practice can make the biggest difference.";
+  const strength = live?.strengths[0] ?? "Not enough data yet.";
+  const weakness = live?.weaknesses[0] ?? "Not enough data yet.";
 
   return (
-    <OnboardingWideShell step={8} contentClassName="bg-[#F3F5F9]">
+    <OnboardingWideShell step={9} contentClassName="bg-[#F3F5F9]">
       <div className="mx-auto w-full max-w-4xl">
         <header className="text-center">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-[#EEF2FF] px-3 py-1.5 text-[0.65rem] font-bold uppercase tracking-[0.06em] text-[#4F46E5]">
@@ -252,16 +240,24 @@ function PteResults({
   scores,
 }: {
   scores: {
-    overall: number;
-    reading: number;
-    writing: number;
-    listening: number;
-    speaking: number;
+    overall: string | null;
+    reading: string | null;
+    writing: string | null;
+    listening: string | null;
+    speaking: string | null;
+    mids: {
+      overall: number | null;
+      reading: number | null;
+      writing: number | null;
+      listening: number | null;
+      speaking: number | null;
+    };
   };
 }) {
   const rows = PTE_ROWS.map((row) => ({
     ...row,
-    score: Math.round(scores[row.key]),
+    score: scores[row.key],
+    fill: scores.mids[row.key],
   }));
   return (
     <div className="mt-6 flex flex-col gap-3 sm:gap-4">
@@ -275,7 +271,8 @@ function PteResults({
       <div className="grid gap-3 sm:grid-cols-2 sm:gap-4">
         {rows.map((row) => {
           const tone = TONE_CLASS[row.tone];
-          const fill = Math.min(100, Math.max(0, (row.score / 90) * 100));
+          const fill =
+            row.fill == null ? 0 : Math.min(100, Math.max(0, (row.fill / 90) * 100));
           const spanFull = row.key === "overall";
           return (
             <article
@@ -299,10 +296,10 @@ function PteResults({
                       <p
                         className={`text-xl font-bold leading-none ${tone.text}`}
                       >
-                        {row.score}
+                        {row.score ?? "Not enough data"}
                       </p>
                       <p className="mt-1 text-[0.65rem] text-[#94A3B8]">
-                        (Out of 90)
+                        {row.score ? "(Out of 90)" : "Range appears after scoring"}
                       </p>
                     </div>
                   </div>
@@ -328,10 +325,16 @@ function IeltsResults({
   weakness,
 }: {
   bands: {
-    reading: number;
-    writing: number;
-    listening: number;
-    speaking: number;
+    reading: string | null;
+    writing: string | null;
+    listening: string | null;
+    speaking: string | null;
+    mids: {
+      reading: number | null;
+      writing: number | null;
+      listening: number | null;
+      speaking: number | null;
+    };
   };
   strength: string;
   weakness: string;
@@ -345,8 +348,10 @@ function IeltsResults({
 
       <div className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
         {IELTS_SKILLS.map((skill) => {
-          const band = bands[skill.key] ?? 0;
-          const fill = Math.min(100, Math.max(0, (band / 9) * 100));
+          const band = bands[skill.key];
+          const midBand = bands.mids[skill.key];
+          const fill =
+            midBand == null ? 0 : Math.min(100, Math.max(0, (midBand / 9) * 100));
           return (
             <article
               key={skill.key}
@@ -361,10 +366,10 @@ function IeltsResults({
                 {skill.label}
               </p>
               <p className="mt-2 text-[1.75rem] font-bold leading-none text-[#111827]">
-                {band.toFixed(1)}
+                {band ?? "—"}
               </p>
               <p className="mt-1.5 text-xs text-[#94A3B8]">
-                Estimated band (0–9)
+                {band ? "Estimated band (0–9)" : "Not enough data"}
               </p>
               <div className="mx-auto mt-4 h-2 w-full overflow-hidden rounded-full bg-[#E8ECF2]">
                 <div

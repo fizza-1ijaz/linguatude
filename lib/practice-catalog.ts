@@ -57,11 +57,59 @@ export function taskForType(type: string): PracticeTask | undefined {
   return ALL.find((t) => t.type === type);
 }
 
+/** IELTS plan queue uses skill-node keys, not live item types. */
+const IELTS_NODE_HREF: Record<string, string> = {
+  reading_vocabulary_expansion: "/dashboard/skills/vocabulary",
+  reading_skimming_scanning: "/dashboard/skills/reading",
+  reading_detailed_comprehension: "/dashboard/skills/reading",
+  reading_question_objective: "/dashboard/skills/reading?type=reading_mcq_single",
+  reading_question_matching: "/dashboard/skills/reading?type=reading_matching_headings",
+  reading_question_completion: "/dashboard/skills/reading?type=reading_sentence_completion",
+  writing_sentence_structure: "/dashboard/writing/task1/write?task=writing_task2",
+  writing_grammar_precision: "/dashboard/writing/task1/write?task=writing_task2",
+  writing_paragraph_development: "/dashboard/writing/task1/write?task=writing_task2",
+  writing_task1: "/dashboard/writing/task1/write?task=writing_task1",
+  writing_task2_essay: "/dashboard/writing/task1/write?task=writing_task2",
+  writing_lexical_resource: "/dashboard/writing/task1/write?task=writing_task2",
+  listening_main_ideas: "/dashboard/skills/listening",
+  listening_detail_recognition: "/dashboard/skills/listening",
+  listening_accent_familiarity: "/dashboard/skills/listening",
+  listening_note_taking: "/dashboard/skills/listening?type=listening_note_completion",
+  listening_question_practice: "/dashboard/skills/listening?type=listening_mcq_single",
+  speaking_pronunciation: "/dashboard/speak/session?type=speaking_part1",
+  speaking_fluency: "/dashboard/speak/session?type=speaking_part2",
+  speaking_task_strategies: "/dashboard/speak/session?type=speaking_part2",
+  speaking_vocabulary: "/dashboard/speak/session?type=speaking_part3",
+  speaking_coherence: "/dashboard/speak/session?type=speaking_part3",
+};
+
 export function practiceHref(type: string, examId: string): string {
   const hit = ALL.find((t) => t.type === type && t.examId === examId) ?? taskForType(type);
   if (hit) return hit.href;
+  if (examId !== "pte" && IELTS_NODE_HREF[type]) return IELTS_NODE_HREF[type];
   if (examId === "pte") return "/dashboard/pte";
   return "/dashboard/skills";
+}
+
+const TITLE_FIX: Record<string, string> = {
+  mcq: "MCQ",
+  rw: "R&W",
+  ielts: "IELTS",
+  task1: "Task 1",
+  task2: "Task 2",
+};
+
+export function queueTaskTitle(type: string, skill: string): string {
+  const known = taskForType(type);
+  if (known) return known.title;
+  let words = type.split("_").filter(Boolean);
+  if (words.length > 1 && words[0] === skill) words = words.slice(1);
+  if (words.length > 1 && (words[words.length - 1] === "r" || words[words.length - 1] === "l")) {
+    words = words.slice(0, -1);
+  }
+  return words
+    .map((w) => TITLE_FIX[w] ?? w.charAt(0).toUpperCase() + w.slice(1))
+    .join(" ");
 }
 
 const SPEAKING = new Set([

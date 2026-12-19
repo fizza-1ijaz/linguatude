@@ -19,7 +19,7 @@ import {
   findActiveMockSessionId,
   type MockSessionView,
 } from "@/lib/mock";
-import { submitAndScoreText, submitAndScoreWriting } from "@/lib/attempts";
+import { saveMockWriting, submitAndScoreText } from "@/lib/attempts";
 import {
   startSpeakingRecorder,
   submitSpeakingRecording,
@@ -114,7 +114,7 @@ export function MockLiveRunner() {
     void loadMockItem(session.examId, current.itemId).then((loaded) => {
       setItem(loaded);
       setAnswer(emptyAnswer(loaded));
-      if (!loaded) setError("This question could not be loaded. You can skip it.");
+      if (!loaded) setError("This question could not be loaded. Refresh to try again.");
     });
   }, [session]);
 
@@ -161,10 +161,9 @@ export function MockLiveRunner() {
         throw new Error("Record your answer before continuing.");
       }
       if (kind === "writing") {
-        await submitAndScoreWriting({
+        await saveMockWriting({
           examId: session.examId,
           itemId: item.id,
-          mode: "mock",
           sessionId: session.sessionId,
           response: buildResponse(item, answer),
         });
@@ -277,7 +276,7 @@ export function MockLiveRunner() {
               >
                 Start next part
               </button>
-              {!session.breakUsed ? (
+              {!session.breakUsed && typeof session.timers.betweenEndsAt === "number" ? (
                 <button
                   type="button"
                   disabled={busy}
@@ -330,14 +329,6 @@ export function MockLiveRunner() {
                 {busy ? "Saving…" : "Save and continue"}
               </button>
             )}
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => void advanceAfterAnswer().catch((err) => setError(String(err)))}
-              className="block text-sm font-semibold text-[#64748B]"
-            >
-              Skip this question
-            </button>
           </>
         ) : null}
 

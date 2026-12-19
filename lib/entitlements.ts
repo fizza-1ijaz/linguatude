@@ -81,6 +81,43 @@ export function remainingMocks(
   return Math.max(0, allowance - used);
 }
 
+function asDate(value: unknown): Date | null {
+  if (!value) return null;
+  if (value instanceof Date) return value;
+  if (typeof value === "object" && value !== null && "toDate" in value) {
+    const toDate = (value as { toDate?: unknown }).toDate;
+    if (typeof toDate === "function") {
+      const date = toDate.call(value);
+      return date instanceof Date ? date : null;
+    }
+  }
+  return null;
+}
+
+export function periodEndLabel(state: string | undefined): string {
+  switch (state) {
+    case "trial":
+      return "Trial ends";
+    case "paid":
+      return "Renews on";
+    case "trial_cancelled":
+    case "paid_cancelled":
+      return "Access until";
+    default:
+      return "Period ends";
+  }
+}
+
+export function periodEndText(ent: EntitlementDoc | null | undefined): string | null {
+  const date = asDate(ent?.currentPeriodEnd) ?? asDate(ent?.cycleEnd);
+  if (!date) return null;
+  return date.toLocaleDateString(undefined, {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+}
+
 export function entitlementLabel(ent: EntitlementDoc | null | undefined): string {
   switch (ent?.state) {
     case "trial":

@@ -1,12 +1,5 @@
-import type { Metadata } from "next";
-import { LessonExitComplete } from "@/app/components/dashboard/lesson-exit-complete";
-
-export const metadata: Metadata = {
-  title: "Lesson Complete | Linguatude",
-  description: "Your exit assessment results.",
-  robots: { index: false, follow: false },
-};
+import { redirect } from "next/navigation";
 
 export default function ExitAssessmentCompletePage() {
-  return <LessonExitComplete />;
+  redirect("/dashboard/writing");
 }

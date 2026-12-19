@@ -24,6 +24,8 @@ export type StudyDayId = "mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun";
 export type OnboardingState = {
   exam: ExamChoice;
   ukviLevel: UkviLevel;
+  /** Why the learner is taking the exam (required, step 2) */
+  purposeDone: boolean;
   /** Daily study commitment in minutes (step 2) */
   dailyMinutes: number | null;
   /** True when the learner has never taken the exam before */
@@ -70,6 +72,7 @@ export const DEFAULT_TARGET_PTE_SCORE = 65;
 export const defaultOnboardingState: OnboardingState = {
   exam: null,
   ukviLevel: null,
+  purposeDone: false,
   dailyMinutes: null,
   isFirstIelts: true,
   previousScores: emptySkillBands,
@@ -123,16 +126,16 @@ export function writeOnboardingState(partial: Partial<OnboardingState>) {
 }
 
 /**
- * Progress bar / step labels (8 total).
- * Listening + Reading + Writing + Speaking diagnostic screens count as ONE step (8).
+ * Progress bar / step labels (9 total).
+ * Listening + Reading + Writing + Speaking diagnostic screens count as ONE step (9).
  *
- * 1 Exam · 2 Study time · 3 Prior scores · 4 Goals · 5 Study days ·
- * 6 Focus · 7 Diagnostic intro · 8 Diagnostic test
+ * 1 Exam · 2 Purpose · 3 Study time · 4 Prior scores · 5 Goals · 6 Study days ·
+ * 7 Focus · 8 Diagnostic intro · 9 Diagnostic test
  */
-export const ONBOARDING_TOTAL_STEPS = 8;
+export const ONBOARDING_TOTAL_STEPS = 9;
 
 /** Progress index for the multi-skill diagnostic test screens. */
-export const ONBOARDING_DIAGNOSTIC_TEST_STEP = 8;
+export const ONBOARDING_DIAGNOSTIC_TEST_STEP = 9;
 
 export const ONBOARDING_ROUTES = {
   exam: "/onboarding",

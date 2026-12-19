@@ -73,9 +73,9 @@ type DiagnosticSessionValue = {
     answers: Record<string, string | string[]>,
   ) => Promise<boolean>;
   submitReading: (optionId: string) => Promise<boolean>;
-  submitWriting: (text: string) => Promise<boolean>;
+  submitWriting: (text: string, pasteDetected?: boolean) => Promise<boolean>;
   submitSpeaking: (blob: Blob, durationMs: number) => Promise<boolean>;
-  finalize: () => Promise<void>;
+  finalize: (force?: boolean) => Promise<void>;
   skip: (exam: ExamChoice) => Promise<void>;
   loadPlan: (exam: ExamChoice) => Promise<StudyPlanInfo | null>;
   reset: () => void;
@@ -303,7 +303,7 @@ export function DiagnosticSessionProvider({
   );
 
   const submitWriting = useCallback(
-    (text: string) => save("writing", { text }),
+    (text: string, pasteDetected = false) => save("writing", { text, pasteDetected }),
     [save],
   );
 
@@ -330,9 +330,10 @@ export function DiagnosticSessionProvider({
     [isLive, run, section, user?.uid],
   );
 
-  const finalize = useCallback(async () => {
+  const finalize = useCallback(async (force = false) => {
     const runId = run?.id;
-    if (!runId || finalizePhase === "working") return;
+    if (!runId || finalizePhase === "done") return;
+    if (finalizePhase === "working" && !force) return;
     setFinalizePhase("working");
     setFinalizeMessage(null);
     try {

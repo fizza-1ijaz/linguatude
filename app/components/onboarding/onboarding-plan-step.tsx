@@ -96,6 +96,7 @@ export function OnboardingPlanStep() {
     const state = readOnboardingState();
     if (
       !state.exam ||
+      !state.purposeDone ||
       !state.dailyMinutes ||
       !state.experienceDone ||
       !state.goalsDone ||
@@ -172,7 +173,7 @@ export function OnboardingPlanStep() {
   }
 
   return (
-    <OnboardingWideShell step={8} contentClassName="bg-[#E8EEF8]">
+    <OnboardingWideShell step={9} contentClassName="bg-[#E8EEF8]">
       <div className="mx-auto max-w-4xl">
         <header className="text-center">
           <div className="mx-auto mb-4 flex size-14 items-center justify-center rounded-full bg-[#EEF2FF]">

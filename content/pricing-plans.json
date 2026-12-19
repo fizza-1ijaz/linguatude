@@ -42,8 +42,7 @@
         {
           "id": "monthly",
           "name": "Monthly Premium",
-          "price": null,
-          "priceDisplay": "XX.XX",
+          "price": 4.99,
           "priceSuffix": "/ month",
           "currency": "USD",
           "badge": null,
@@ -59,8 +58,7 @@
         {
           "id": "yearly",
           "name": "Yearly Premium",
-          "price": null,
-          "priceDisplay": "XXX.XX",
+          "price": 49.99,
           "priceSuffix": "/ year",
           "currency": "USD",
           "badge": "Save with yearly",
@@ -118,8 +116,7 @@
         {
           "id": "monthly",
           "name": "Monthly Premium",
-          "price": null,
-          "priceDisplay": "XX.XX",
+          "price": 4.99,
           "priceSuffix": "/ month",
           "currency": "USD",
           "badge": null,
@@ -135,8 +132,7 @@
         {
           "id": "yearly",
           "name": "Yearly Premium",
-          "price": null,
-          "priceDisplay": "XXX.XX",
+          "price": 49.99,
           "priceSuffix": "/ year",
           "currency": "USD",
           "badge": "Save with yearly",
@@ -156,5 +152,20 @@
   "banner": {
     "title": "All plans include both PTE and IELTS preparation.",
     "subtitle": "One subscription. Everything you need."
+  },
+  "currencies": ["USD", "PKR", "AUD"],
+  "launchPrices": {
+    "USD": {
+      "monthly": { "launch": 4.99, "regular": 9.99 },
+      "yearly": { "launch": 49.99, "regular": 99.99 }
+    },
+    "PKR": {
+      "monthly": { "launch": 1399, "regular": 2799 },
+      "yearly": { "launch": 13999, "regular": 27999 }
+    },
+    "AUD": {
+      "monthly": { "launch": 7.13, "regular": 14.27 },
+      "yearly": { "launch": 71.41, "regular": 142.84 }
+    }
   }
 }
