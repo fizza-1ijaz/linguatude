@@ -1,12 +1,5 @@
-import type { Metadata } from "next";
-import { WritingTask1 } from "@/app/components/dashboard/writing-task1";
-
-export const metadata: Metadata = {
-  title: "Writing Task 1 | Linguatude",
-  description: "Configure and start IELTS Writing Task 1 practice.",
-  robots: { index: false, follow: false },
-};
+import { redirect } from "next/navigation";
 
 export default function WritingTask1Page() {
-  return <WritingTask1 />;
+  redirect("/dashboard/writing/task1/write?task=writing_task1");
 }

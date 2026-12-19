@@ -20,11 +20,17 @@ import {
 
 const MOCK_SESSION_KEY = "linguatude_mock_session_id";
 
-const SECTIONS = [
-  { name: "1. Listening", duration: "10 minutes", questions: "10 questions" },
-  { name: "2. Reading", duration: "10 minutes", questions: "15 questions" },
-  { name: "3. Writing", duration: "5 minutes", questions: "Task 1 + Task 2" },
-  { name: "4. Speaking", duration: "5 minutes", questions: "Part 1 (4-5 questions)" },
+const IELTS_SECTIONS = [
+  { name: "1. Listening", duration: "About 30 minutes", questions: "Server-timed section" },
+  { name: "2. Reading", duration: "60 minutes", questions: "Server-timed section" },
+  { name: "3. Writing", duration: "60 minutes", questions: "Task 1 + Task 2" },
+  { name: "4. Speaking", duration: "11–14 minutes", questions: "Parts 1–3" },
+] as const;
+
+const PTE_SECTIONS = [
+  { name: "1. Speaking & Writing", duration: "Server-timed", questions: "All S&W task types" },
+  { name: "2. Reading", duration: "Server-timed", questions: "All reading task types" },
+  { name: "3. Listening", duration: "Server-timed", questions: "All listening task types" },
 ] as const;
 
 const RULES = [
@@ -47,19 +53,11 @@ export function MockFull() {
   const exam = useDashboardExam();
   const examId = toDashboardExamId(exam);
   const noun = scoreNoun(exam);
-  const [pct, setPct] = useState(12);
   const [starting, setStarting] = useState(false);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const ready = pct >= 100;
-
-  useEffect(() => {
-    if (ready) return;
-    const id = window.setInterval(() => {
-      setPct((p) => Math.min(100, p + 4));
-    }, 280);
-    return () => window.clearInterval(id);
-  }, [ready]);
+  const sections = exam === "pte" ? PTE_SECTIONS : IELTS_SECTIONS;
+  const totalLabel = exam === "pte" ? "About 2 hours" : "About 165 minutes";
 
   useEffect(() => {
     void findActiveMockSessionId().then(setActiveId).catch(() => setActiveId(null));
@@ -82,6 +80,7 @@ export function MockFull() {
         /* ignore */
       }
       router.push("/dashboard/mock/listening");
+      return;
     } catch (err) {
       if (err instanceof MockError) {
         if (err.activeSessionId) {
@@ -111,9 +110,6 @@ export function MockFull() {
     }
     router.push("/dashboard/mock/listening");
   }
-
-  const circumference = 2 * Math.PI * 28;
-  const offset = circumference - (pct / 100) * circumference;
 
   return (
     <DashboardShell
@@ -184,7 +180,7 @@ export function MockFull() {
                   </tr>
                 </thead>
                 <tbody>
-                  {SECTIONS.map((s) => (
+                  {sections.map((s) => (
                     <tr key={s.name} className="border-t border-[#E2E8F0]">
                       <td className="px-3 py-2.5 font-semibold text-[#141B2B]">{s.name}</td>
                       <td className="px-3 py-2.5 text-[#475569]">{s.duration}</td>
@@ -196,7 +192,7 @@ export function MockFull() {
             </div>
             <div className="mt-4 flex items-center gap-2 rounded-xl border border-[#BFDBFE] bg-[#EFF6FF] px-3 py-2.5 text-sm font-bold text-[#1D4ED8]">
               <ClockIcon />
-              Total duration: 30 minutes
+              Total duration: {totalLabel}
             </div>
           </section>
 
@@ -261,69 +257,18 @@ export function MockFull() {
           </div>
         </div>
 
-        <section className="rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-[0_8px_24px_-18px_rgba(15,23,42,0.12)] sm:p-5 ui-fade-up-delay-3">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-            <div className="relative mx-auto size-16 shrink-0 sm:mx-0">
-              <svg viewBox="0 0 64 64" className="size-full -rotate-90" aria-hidden>
-                <circle cx="32" cy="32" r="28" fill="none" stroke="#E2E8F0" strokeWidth="6" />
-                <circle
-                  cx="32"
-                  cy="32"
-                  r="28"
-                  fill="none"
-                  stroke="#2b5ce6"
-                  strokeWidth="6"
-                  strokeLinecap="round"
-                  strokeDasharray={circumference}
-                  strokeDashoffset={offset}
-                  className="skill-progress-ring"
-                />
-              </svg>
-              <span className="absolute inset-0 flex items-center justify-center text-sm font-bold text-[#141B2B]">
-                {pct}%
-              </span>
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="text-sm font-bold text-[#141B2B]">
-                Preparing your test... {pct}%
-              </p>
-              <p className="mt-1 text-sm text-[#64748B]">
-                Please wait while we load all test content. This ensures a smooth test
-                experience.
-              </p>
-              <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-[#E2E8F0]">
-                <div
-                  className="h-full rounded-full bg-[#2b5ce6] transition-[width] duration-200"
-                  style={{ width: `${pct}%` }}
-                />
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {ready ? (
-          <button
-            type="button"
-            disabled={starting}
-            onClick={() => void (activeId ? resume() : startFresh())}
-            className="inline-flex h-12 w-full items-center justify-center rounded-xl bg-[#2b5ce6] text-sm font-semibold text-white shadow-sm transition hover:bg-[#244FE6] disabled:opacity-60"
-          >
-            {starting
-              ? "Starting…"
-              : activeId
-                ? "Resume Mock Test"
-                : "Start Mock Test"}
-          </button>
-        ) : (
-          <button
-            type="button"
-            disabled
-            className="inline-flex h-12 w-full cursor-not-allowed items-center justify-center gap-2 rounded-xl bg-[#E2E8F0] text-sm font-semibold text-[#94A3B8]"
-          >
-            <LockIcon />
-            Loading test...
-          </button>
-        )}
+        <button
+          type="button"
+          disabled={starting}
+          onClick={() => void (activeId ? resume() : startFresh())}
+          className="inline-flex h-12 w-full items-center justify-center rounded-xl bg-[#2b5ce6] text-sm font-semibold text-white shadow-sm transition hover:bg-[#244FE6] disabled:opacity-60"
+        >
+          {starting
+            ? "Starting…"
+            : activeId
+              ? "Resume Mock Test"
+              : "Start Mock Test"}
+        </button>
       </div>
     </DashboardShell>
   );

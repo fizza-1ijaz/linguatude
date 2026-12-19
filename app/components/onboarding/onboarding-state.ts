@@ -136,7 +136,8 @@ export const ONBOARDING_DIAGNOSTIC_TEST_STEP = 8;
 
 export const ONBOARDING_ROUTES = {
   exam: "/onboarding",
-  /** Step 2 — daily study routine */
+  purpose: "/onboarding/purpose",
+  /** Daily study routine */
   level: "/onboarding/level",
   routine: "/onboarding/level",
   goal: "/onboarding/goal",

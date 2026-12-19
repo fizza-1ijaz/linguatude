@@ -17,6 +17,9 @@
 /.next/
 /out/
 
+# Stripe Cloud Functions
+/functions-stripe/node_modules
+
 # production
 /build
 

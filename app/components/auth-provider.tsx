@@ -52,8 +52,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           .then(({ registerThisDevice, DeviceLimitError }) =>
             registerThisDevice().catch((err) => {
               if (err instanceof DeviceLimitError) {
-                // Soft signal — Account → Devices / login device-limit handle UX.
-                console.warn("Device limit reached", err.devices.length);
+                window.location.assign("/dashboard/account/devices/limit");
               }
             }),
           )

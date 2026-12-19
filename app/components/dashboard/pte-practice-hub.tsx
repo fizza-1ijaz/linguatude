@@ -1,12 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { DashboardShell } from "@/app/components/dashboard/dashboard-shell";
 import {
   masteryTone,
   PteHeaderRight,
 } from "@/app/components/dashboard/pte-shared";
+import { getAggregates } from "@/lib/aggregates";
+import { PTE_TASKS } from "@/lib/practice-catalog";
 
 type Tab = "sw" | "reading" | "listening";
 
@@ -15,49 +17,42 @@ const SW_TASKS = [
     code: "RA",
     title: "Read Aloud",
     desc: "Speak a written text (~60 words), 30–40 s",
-    mastery: 72,
     href: "/dashboard/pte/read-aloud",
   },
   {
     code: "RS",
     title: "Repeat Sentence",
     desc: "Hear 3–9 s sentence, repeat verbatim",
-    mastery: 55,
     href: "/dashboard/pte/repeat-sentence",
   },
   {
     code: "DI",
     title: "Describe Image",
     desc: "Describe chart/graph/map, 25 s prep, 40 s speak",
-    mastery: 61,
     href: "/dashboard/pte/describe-image",
   },
   {
     code: "RL",
     title: "Re-tell Lecture",
     desc: "Hear ~90 s lecture, 10 s prep, 40 s retell",
-    mastery: 63,
     href: "/dashboard/pte/retell-lecture",
   },
   {
     code: "AS",
     title: "Answer Short Question",
     desc: "One-word/short answer to spoken question",
-    mastery: 48,
     href: "/dashboard/pte/short-question",
   },
   {
     code: "SWT",
     title: "Summarize Written Text",
     desc: "One sentence, 5–75 words, 10 min",
-    mastery: 42,
     href: "/dashboard/pte/summarize-text",
   },
   {
     code: "ESS",
     title: "Essay",
     desc: "200–300 words, 20 min",
-    mastery: 35,
     href: "/dashboard/pte/essay",
   },
 ] as const;
@@ -67,35 +62,30 @@ const READING_TASKS = [
     code: "FIB",
     title: "R&W Fill in the Blanks",
     desc: "Select the best word for each blank in the passage",
-    mastery: 58,
     href: "/dashboard/pte/fill-blanks",
   },
   {
     code: "MCQ-M",
     title: "MCQ Multiple · Reading",
     desc: "Select all correct options (negative marking)",
-    mastery: 52,
     href: "/dashboard/pte/mcq-multiple",
   },
   {
     code: "ROP",
     title: "Re-order Paragraphs",
     desc: "Drag paragraphs into the correct sequence",
-    mastery: 60,
     href: "/dashboard/pte/reorder-paragraphs",
   },
   {
     code: "R-FIB",
     title: "Reading Fill in the Blanks",
     desc: "Drag words from the bank into the blanks",
-    mastery: 55,
     href: "/dashboard/pte/reading-fib",
   },
   {
     code: "MCQ-S",
     title: "MCQ Single · Reading",
     desc: "Choose the single best answer",
-    mastery: 64,
     href: "/dashboard/pte/mcq-single",
   },
 ] as const;
@@ -105,42 +95,36 @@ const LISTENING_TASKS = [
     code: "SST",
     title: "Summarize Spoken Text",
     desc: "Write a 50–70 word summary of a lecture",
-    mastery: 48,
     href: "/dashboard/pte/summarize-spoken",
   },
   {
     code: "L-FIB",
     title: "Listening Fill in the Blanks",
     desc: "Type missing words as the audio plays",
-    mastery: 51,
     href: "/dashboard/pte/listening-fib",
   },
   {
     code: "HCS",
     title: "Highlight Correct Summary",
     desc: "Select the paragraph that best summarises the recording",
-    mastery: 57,
     href: "/dashboard/pte/highlight-summary",
   },
   {
     code: "SMW",
     title: "Select Missing Word",
     desc: "Choose the word that completes the recording",
-    mastery: 53,
     href: "/dashboard/pte/select-missing-word",
   },
   {
     code: "HIW",
     title: "Highlight Incorrect Words",
     desc: "Click transcript words that differ from the audio",
-    mastery: 49,
     href: "/dashboard/pte/highlight-incorrect",
   },
   {
     code: "WFD",
     title: "Write from Dictation",
     desc: "Type the sentence exactly as you hear it",
-    mastery: 54,
     href: "/dashboard/pte/write-dictation",
   },
 ] as const;
@@ -151,8 +135,25 @@ const TABS: { id: Tab; label: string; Icon: () => React.ReactNode }[] = [
   { id: "listening", label: "Listening", Icon: HeadphoneIcon },
 ];
 
+function masteryPercent(
+  href: string,
+  mastery: Record<string, { attempts: number; mastery?: number }> | undefined,
+): number | null {
+  const type = PTE_TASKS.find((task) => task.href === href)?.type;
+  const value = type ? mastery?.[type]?.mastery : undefined;
+  if (typeof value !== "number") return null;
+  return Math.round(Math.max(0, Math.min(1, value)) * 100);
+}
+
 export function PtePracticeHub() {
   const [tab, setTab] = useState<Tab>("sw");
+  const [mastery, setMastery] = useState<
+    Record<string, { attempts: number; mastery?: number }> | undefined
+  >();
+
+  useEffect(() => {
+    void getAggregates("pte").then((agg) => setMastery(agg?.typeMastery));
+  }, []);
 
   return (
     <DashboardShell
@@ -222,13 +223,15 @@ export function PtePracticeHub() {
                 ? `Reading Tasks (${READING_TASKS.length})`
                 : `Listening Tasks (${LISTENING_TASKS.length})`
           }
-          tasks={
-            tab === "sw"
-              ? SW_TASKS
-              : tab === "reading"
-                ? READING_TASKS
-                : LISTENING_TASKS
-          }
+          tasks={(tab === "sw"
+            ? SW_TASKS
+            : tab === "reading"
+              ? READING_TASKS
+              : LISTENING_TASKS
+          ).map((task) => ({
+            ...task,
+            mastery: masteryPercent(task.href, mastery),
+          }))}
         />
 
         <div className="grid gap-3 md:grid-cols-3">
@@ -271,7 +274,7 @@ function TaskList({
     code: string;
     title: string;
     desc: string;
-    mastery: number;
+    mastery: number | null;
     href: string;
   }[];
 }) {
@@ -306,7 +309,8 @@ function TaskList({
       </div>
       <ul>
         {tasks.map((task) => {
-          const tone = masteryTone(task.mastery);
+          const pct = task.mastery;
+          const tone = masteryTone(pct ?? 0);
           return (
             <li
               key={task.code}
@@ -326,12 +330,12 @@ function TaskList({
                 <div className="mt-1 flex items-center gap-2">
                   <div className="h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-[#E2E8F0]">
                     <div
-                      className={`h-full rounded-full ${tone.bar}`}
-                      style={{ width: `${task.mastery}%` }}
+                      className={`h-full rounded-full ${pct == null ? "bg-[#E2E8F0]" : tone.bar}`}
+                      style={{ width: `${pct ?? 0}%` }}
                     />
                   </div>
-                  <span className={`text-sm font-bold ${tone.text}`}>
-                    {task.mastery}%
+                  <span className={`text-sm font-bold ${pct == null ? "text-[#94A3B8]" : tone.text}`}>
+                    {pct == null ? "—" : `${pct}%`}
                   </span>
                 </div>
               </div>

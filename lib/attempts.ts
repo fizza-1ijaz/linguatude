@@ -50,7 +50,7 @@ export async function createAttempt(input: {
     examId: input.examId,
     itemId: input.itemId,
     mode: input.mode,
-    sessionId: input.sessionId ?? null,
+    ...(input.sessionId ? { sessionId: input.sessionId } : {}),
     response: input.response,
     status: "created",
     createdAt: serverTimestamp(),
@@ -76,16 +76,39 @@ export async function submitAndScoreText(input: {
   examId: string;
   itemId: string;
   mode?: string;
+  sessionId?: string;
   response: Record<string, unknown>;
 }): Promise<string> {
   const attemptId = await createAttempt({
     examId: input.examId,
     itemId: input.itemId,
     mode: input.mode ?? "practice",
+    sessionId: input.sessionId,
     response: input.response,
   });
   await callScoreTextAttempt(attemptId);
   return attemptId;
+}
+
+/** Wait until an attempt is scored or failed. */
+export function waitForAttempt(
+  attemptId: string,
+  timeoutMs = 120000,
+): Promise<AttemptDoc> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      unsub();
+      reject(new Error("Scoring is taking longer than expected. Check Progress later."));
+    }, timeoutMs);
+    const unsub = watchAttempt(attemptId, (attempt) => {
+      if (!attempt) return;
+      if (attempt.status === "scored" || attempt.status === "failed") {
+        clearTimeout(timer);
+        unsub();
+        resolve(attempt);
+      }
+    });
+  });
 }
 
 /** Create + score a writing attempt (AI allowance). */

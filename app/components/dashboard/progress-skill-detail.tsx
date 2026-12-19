@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
 import { DashboardShell } from "@/app/components/dashboard/dashboard-shell";
 import {
   BackToProgress,
@@ -10,6 +12,10 @@ import {
   PteBadge,
   ScoreTrack,
 } from "@/app/components/dashboard/progress-shared";
+import { useDashboardExam } from "@/app/components/dashboard/use-dashboard-exam";
+import { estimateLabel, getAggregates, type SkillEstimate } from "@/lib/aggregates";
+import { toDashboardExamId } from "@/lib/exam-ids";
+import { getStudyPlan } from "@/lib/plan";
 
 const TRAITS = [
   {
@@ -42,10 +48,42 @@ const TRAITS = [
   },
 ] as const;
 
+const SKILLS = ["listening", "reading", "writing", "speaking"] as const;
+type SkillKey = (typeof SKILLS)[number];
+
+function skillFromParam(value: string | null): SkillKey {
+  return SKILLS.includes(value as SkillKey) ? (value as SkillKey) : "writing";
+}
+
 export function ProgressSkillDetailWriting() {
   return (
+    <Suspense fallback={<p className="p-6 text-sm text-[#64748B]">Loading skill detail…</p>}>
+      <SkillDetailInner />
+    </Suspense>
+  );
+}
+
+function SkillDetailInner() {
+  const params = useSearchParams();
+  const skill = skillFromParam(params.get("skill"));
+  const exam = useDashboardExam();
+  const examId = toDashboardExamId(exam);
+  const [estimate, setEstimate] = useState<SkillEstimate | undefined>();
+  const [target, setTarget] = useState<number | null>(null);
+  const label = estimateLabel(estimate);
+  const title = skill[0].toUpperCase() + skill.slice(1);
+  const track = estimate
+    ? Math.round(((estimate.low + estimate.high) / 2) * (exam === "pte" ? 1 : 10))
+    : 0;
+
+  useEffect(() => {
+    void getAggregates(examId).then((agg) => setEstimate(agg?.estimates?.[skill]));
+    void getStudyPlan(examId).then((plan) => setTarget(plan?.targetOverall ?? null));
+  }, [examId, skill]);
+
+  return (
     <DashboardShell
-      title="Skill Detail — Writing"
+      title={`Skill Detail — ${title}`}
       contentBgClassName="bg-white"
       mainClassName="flex px-4 sm:px-6 lg:px-[1cm] flex-1 flex-col py-5"
       headerLeft={<BackToProgress />}
@@ -58,8 +96,8 @@ export function ProgressSkillDetailWriting() {
     >
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 pb-10">
         <ProgressPageHeader
-          title="Skill Detail — Writing"
-          subtitle="See how you're performing in Writing and where to focus next."
+          title={`Skill Detail — ${title}`}
+          subtitle={`See how you're performing in ${title} and where to focus next.`}
           badge={false}
         />
 
@@ -70,9 +108,9 @@ export function ProgressSkillDetailWriting() {
             </span>
             <div className="min-w-0 flex-1">
               <p className="text-lg font-bold text-[#141B2B] sm:text-xl">
-                Writing <span className="text-[#EA580C]">71</span>
+                {title} <span className="text-[#EA580C]">{label}</span>
                 <span className="mx-2 text-[#94A3B8]">→</span>
-                target <span className="text-[#141B2B]">85</span>
+                target <span className="text-[#141B2B]">{target ?? "Not set"}</span>
               </p>
               <p className="mt-0.5 text-sm text-[#64748B]">
                 Your current estimated score and target
@@ -81,67 +119,37 @@ export function ProgressSkillDetailWriting() {
           </div>
           <div className="mt-5">
             <ScoreTrack
-              score={71}
+              score={track}
               color="#EA580C"
-              ticks={[10, 45, 65, 90]}
-              target={85}
+              ticks={exam === "pte" ? [10, 45, 65, 90] : [0, 4, 6, 9]}
+              target={target ?? track}
             />
           </div>
         </section>
 
         <div className="grid gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,0.85fr)]">
           <section className="rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-sm sm:p-6">
-            <h3 className="text-lg font-bold text-[#141B2B]">Writing traits</h3>
+            <h3 className="text-lg font-bold text-[#141B2B]">{title} estimate</h3>
             <p className="mt-1 text-sm text-[#64748B]">
-              Breakdown of the key areas that contribute to your Writing score.
+              This is the same skill estimate the mobile app shows from your scored practice.
+              Trait scores appear only when the server has enough evidence.
             </p>
-            <div className="mt-5 space-y-5">
-              {TRAITS.map((t) => (
-                <div key={t.name} className="flex items-center gap-3 sm:gap-4">
-                  <div className="w-24 shrink-0">
-                    <span
-                      className={`mb-1.5 flex size-10 items-center justify-center rounded-full ${t.iconBg}`}
-                      style={{ color: t.color }}
-                    >
-                      <t.Icon />
-                    </span>
-                    <p className="text-sm font-bold text-[#141B2B]">{t.name}</p>
-                    <p className="text-xl font-bold" style={{ color: t.color }}>
-                      {t.score}
-                    </p>
-                  </div>
-                  <ScoreTrack
-                    score={t.score}
-                    color={t.color}
-                    ticks={[10, 45, 65, 90]}
-                    showTarget={false}
-                  />
-                </div>
-              ))}
-            </div>
+            <p className="mt-5 text-3xl font-bold text-[#141B2B]">{label}</p>
           </section>
 
           <aside className="rounded-2xl border border-[#FED7AA] bg-[#FFFBF5] p-5 shadow-sm sm:p-6">
             <p className="inline-flex items-center gap-2 text-sm font-bold text-[#EA580C]">
               <EyeIcon />
-              Weakest: development
+              Practise this skill
             </p>
             <p className="mt-3 text-sm leading-6 text-[#64748B]">
-              This is currently your lowest scoring trait and the biggest opportunity to
-              improve your Writing score.
+              Open a real practice task. Your estimate updates after the server scores the attempt.
             </p>
-            <div className="mt-4 flex items-start gap-2 rounded-xl bg-[#FFEDD5]/80 px-3.5 py-3 text-sm text-[#9A3412]">
-              <BulbIcon />
-              <p>
-                <span className="font-bold">Paragraph-unity lessons help.</span> Build
-                clearer structure and stronger progression in your responses.
-              </p>
-            </div>
             <Link
-              href="/dashboard/skills/essay-development"
+              href={exam === "pte" ? "/dashboard/pte" : skill === "writing" ? "/dashboard/writing" : skill === "speaking" ? "/dashboard/speak" : `/dashboard/skills/${skill === "listening" ? "listening" : "reading"}`}
               className="mt-5 inline-flex h-11 w-full items-center justify-center gap-1 rounded-xl bg-[#2b5ce6] text-sm font-semibold text-white transition hover:bg-[#244FE6]"
             >
-              Go to Development Lessons ›
+              Practise {title} ›
             </Link>
             <Link
               href="/dashboard/skills"

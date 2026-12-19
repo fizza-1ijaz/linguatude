@@ -1,12 +1,19 @@
-import type { Metadata } from "next";
-import { PteReadAloud } from "@/app/components/dashboard/pte-read-aloud";
+﻿import type { Metadata } from "next";
+import { LivePracticeScreen } from "@/app/components/dashboard/live-practice-screen";
 
 export const metadata: Metadata = {
   title: "Read Aloud | Linguatude",
-  description: "PTE Read Aloud practice.",
+  description: "Practice Read Aloud with real questions and server marking.",
   robots: { index: false, follow: false },
 };
 
-export default function PteReadAloudPage() {
-  return <PteReadAloud />;
+export default function Page() {
+  return (
+    <LivePracticeScreen
+      type="read_aloud"
+      title="Read Aloud"
+      examId="pte"
+      backHref="/dashboard/pte"
+    />
+  );
 }

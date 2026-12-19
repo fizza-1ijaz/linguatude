@@ -1,12 +1,19 @@
-import type { Metadata } from "next";
-import { PteSummarizeText } from "@/app/components/dashboard/pte-summarize-text";
+﻿import type { Metadata } from "next";
+import { LivePracticeScreen } from "@/app/components/dashboard/live-practice-screen";
 
 export const metadata: Metadata = {
   title: "Summarize Written Text | Linguatude",
-  description: "PTE Summarize Written Text practice.",
+  description: "Practice Summarize Written Text with real questions and server marking.",
   robots: { index: false, follow: false },
 };
 
-export default function PteSummarizeTextPage() {
-  return <PteSummarizeText />;
+export default function Page() {
+  return (
+    <LivePracticeScreen
+      type="summarize_written_text"
+      title="Summarize Written Text"
+      examId="pte"
+      backHref="/dashboard/pte"
+    />
+  );
 }

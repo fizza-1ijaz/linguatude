@@ -1,8 +1,14 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect, useState } from "react";
+import { collection, getDocs } from "firebase/firestore";
 import { DashboardShell } from "@/app/components/dashboard/dashboard-shell";
 import { NotificationBellButton } from "@/app/components/dashboard/notification-bell-button";
+import { useDashboardExam } from "@/app/components/dashboard/use-dashboard-exam";
+import { auth, db } from "@/lib/firebase";
+import { toDashboardExamId } from "@/lib/exam-ids";
+import type { DiagnosticResult } from "@/lib/diagnostic";
 
 const SECTION_SCORES = [
   { name: "Listening", score: "62 / 90", Icon: HeadphonesIcon, iconBg: "bg-[#DBEAFE] text-[#2b5ce6]" },
@@ -12,6 +18,53 @@ const SECTION_SCORES = [
 ] as const;
 
 export function DiagnosticRetakeLocked() {
+  const exam = useDashboardExam();
+  const examId = toDashboardExamId(exam);
+  const [unlockLabel, setUnlockLabel] = useState("30 days after your last diagnostic");
+  const [takenLabel, setTakenLabel] = useState("—");
+  const [result, setResult] = useState<DiagnosticResult | null>(null);
+
+  useEffect(() => {
+    const uid = auth.currentUser?.uid;
+    if (!uid) return;
+    void getDocs(collection(db, "users", uid, "diagnostics")).then((snap) => {
+      let latest: { at: number; result: DiagnosticResult | null } | null = null;
+      for (const docSnap of snap.docs) {
+        const data = docSnap.data();
+        if (data.examId !== examId) continue;
+        const finished = data.finishedAt ?? data.updatedAt ?? data.createdAt;
+        const at =
+          finished && typeof finished.toDate === "function"
+            ? finished.toDate().getTime()
+            : 0;
+        if (!latest || at >= latest.at) {
+          latest = {
+            at,
+            result: (data.result as DiagnosticResult | undefined) ?? null,
+          };
+        }
+      }
+      if (latest?.at) {
+        setTakenLabel(
+          new Date(latest.at).toLocaleDateString(undefined, {
+            day: "numeric",
+            month: "short",
+            year: "numeric",
+          }),
+        );
+        const unlock = new Date(latest.at + 30 * 24 * 60 * 60 * 1000);
+        setUnlockLabel(
+          unlock.toLocaleDateString(undefined, {
+            day: "numeric",
+            month: "short",
+            year: "numeric",
+          }),
+        );
+      }
+      setResult(latest?.result ?? null);
+    });
+  }, [examId]);
+
   return (
     <DashboardShell
       title="Diagnostic Test"
@@ -53,7 +106,7 @@ export function DiagnosticRetakeLocked() {
               </p>
               <span className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-[#DBEAFE] px-2.5 py-1 text-xs font-semibold text-[#1D4ED8]">
                 <CalMini />
-                14 Apr 2027
+                {unlockLabel}
               </span>
               <p className="mt-2 text-xs text-[#64748B]">
                 (once every 30 days per exam).
@@ -96,19 +149,23 @@ export function DiagnosticRetakeLocked() {
             <Stat
               Icon={CalIcon}
               label="Date taken"
-              value="10 Mar 2027"
+              value={takenLabel}
               tone="text-[#2b5ce6]"
             />
             <Stat
               Icon={ScoreIcon}
               label="Overall score"
-              value="58 / 90"
+              value={
+                result?.overall
+                  ? `${result.overall.low}–${result.overall.high}`
+                  : "Not enough data"
+              }
               tone="text-[#7C3AED]"
             />
             <Stat
               Icon={LevelIcon}
               label="Level"
-              value="B1 (Intermediate)"
+              value={result?.summary ? "From your last diagnostic" : "Not enough data"}
               tone="text-[#0D9488]"
             />
           </div>
@@ -129,7 +186,11 @@ export function DiagnosticRetakeLocked() {
                 </span>
                 <p className="mt-2 text-xs text-[#64748B]">{section.name}</p>
                 <p className="mt-0.5 text-sm font-bold text-[#141B2B]">
-                  {section.score}
+                  {(() => {
+                    const key = section.name.toLowerCase();
+                    const range = result?.skills?.[key];
+                    return range ? `${range.low}–${range.high}` : "—";
+                  })()}
                 </p>
               </div>
             ))}

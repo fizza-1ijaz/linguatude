@@ -1,42 +1,41 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import { DashboardShell } from "@/app/components/dashboard/dashboard-shell";
 import { PteTaskHeaderRight } from "@/app/components/dashboard/pte-shared";
+import {
+  estimateLabel,
+  getAggregates,
+  type LearnerAggregates,
+  type SkillEstimate,
+} from "@/lib/aggregates";
 
-const SKILLS = [
+const SKILL_META = [
   {
+    key: "listening" as const,
     name: "Listening",
-    score: 64,
-    ci: "61 - 67",
-    pct: 71,
     iconBg: "bg-[#EDE9FE]",
     bar: "bg-[#7C3AED]",
     Icon: MicIcon,
   },
   {
+    key: "reading" as const,
     name: "Reading",
-    score: 66,
-    ci: "63 - 69",
-    pct: 74,
     iconBg: "bg-[#DBEAFE]",
     bar: "bg-[#2b5ce6]",
     Icon: BookIcon,
   },
   {
+    key: "speaking" as const,
     name: "Speaking",
-    score: 62,
-    ci: "59 - 66",
-    pct: 68,
     iconBg: "bg-[#DCFCE7]",
     bar: "bg-[#16A34A]",
     Icon: SpeakIcon,
   },
   {
+    key: "writing" as const,
     name: "Writing",
-    score: 63,
-    ci: "60 - 66",
-    pct: 70,
     iconBg: "bg-[#FFEDD5]",
     bar: "bg-[#F59E0B]",
     Icon: PenIcon,
@@ -49,13 +48,31 @@ const DHA_ROWS = [
   { level: "Superior English", points: "+20", L: "69", R: "70", W: "85", S: "88", highlight: false },
 ] as const;
 
-const PARTS = [
-  { name: "Part 1 Speaking & Writing", items: "28 / 28 items", pct: "64%", color: "bg-[#7C3AED]" },
-  { name: "Part 2 Reading", items: "25 / 25 items", pct: "66%", color: "bg-[#2b5ce6]" },
-  { name: "Part 3 Listening", items: "25 / 25 items", pct: "63%", color: "bg-[#16A34A]" },
-] as const;
+function barPct(est: SkillEstimate | undefined): number {
+  if (!est) return 0;
+  const mid = (est.low + est.high) / 2;
+  return Math.max(0, Math.min(100, Math.round(((mid - 10) / 80) * 100)));
+}
+
+function rangeLabel(est: SkillEstimate | undefined): string {
+  if (!est) return "—";
+  if (est.low === est.high) return String(Math.round(est.low));
+  return `${Math.round(est.low)}–${Math.round(est.high)}`;
+}
 
 export function PteScoreReport() {
+  const [agg, setAgg] = useState<LearnerAggregates | null>(null);
+
+  useEffect(() => {
+    void getAggregates("pte").then(setAgg).catch(() => setAgg(null));
+  }, []);
+
+  const overall = estimateLabel(agg?.estimates?.overall);
+  const itemCount = Object.values(agg?.typeMastery ?? {}).reduce(
+    (sum, row) => sum + (row.attempts ?? 0),
+    0,
+  );
+
   return (
     <DashboardShell
       title="Score Report"
@@ -98,7 +115,7 @@ export function PteScoreReport() {
                   />
                 </svg>
                 <div className="absolute inset-x-0 bottom-0 text-center">
-                  <p className="text-4xl font-bold text-[#141B2B]">64</p>
+                  <p className="text-4xl font-bold text-[#141B2B]">{overall}</p>
                   <p className="text-xs text-[#94A3B8]">out of 90</p>
                 </div>
               </div>
@@ -118,7 +135,10 @@ export function PteScoreReport() {
               </div>
             </div>
             <ul className="mt-4 space-y-4">
-              {SKILLS.map((s) => (
+              {SKILL_META.map((s) => {
+                const est = agg?.estimates?.[s.key];
+                const pct = barPct(est);
+                return (
                 <li key={s.name} className="grid grid-cols-[minmax(0,1fr)_3.5rem_4.5rem] items-center gap-3">
                   <div className="min-w-0">
                     <div className="mb-1.5 flex items-center gap-2">
@@ -128,7 +148,7 @@ export function PteScoreReport() {
                       <span className="text-sm font-bold text-[#141B2B]">{s.name}</span>
                     </div>
                     <div className="h-2 overflow-hidden rounded-full bg-[#E2E8F0]">
-                      <div className={`h-full rounded-full ${s.bar}`} style={{ width: `${s.pct}%` }} />
+                      <div className={`h-full rounded-full ${s.bar}`} style={{ width: `${pct}%` }} />
                     </div>
                     <div className="mt-1 flex justify-between text-[0.625rem] text-[#CBD5E1]">
                       <span>10</span>
@@ -136,10 +156,13 @@ export function PteScoreReport() {
                       <span>90</span>
                     </div>
                   </div>
-                  <span className="text-right text-lg font-bold text-[#141B2B]">{s.score}</span>
-                  <span className="text-right text-sm text-[#64748B]">{s.ci}</span>
+                  <span className="text-right text-lg font-bold text-[#141B2B]">
+                    {estimateLabel(est)}
+                  </span>
+                  <span className="text-right text-sm text-[#64748B]">{rangeLabel(est)}</span>
                 </li>
-              ))}
+                );
+              })}
             </ul>
             <div className="mt-5 rounded-xl bg-[#EFF6FF] px-3.5 py-3 text-sm text-[#1E40AF]">
               <span className="mr-1.5 inline-flex size-5 items-center justify-center rounded-full bg-[#2b5ce6] text-[0.625rem] font-bold text-white">
@@ -210,27 +233,34 @@ export function PteScoreReport() {
                   <circle cx="18" cy="18" r="14" fill="none" stroke="#16A34A" strokeWidth="4" strokeDasharray="25 100" strokeDashoffset="-53" />
                 </svg>
                 <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-                  <p className="text-2xl font-bold text-[#141B2B]">78</p>
+                  <p className="text-2xl font-bold text-[#141B2B]">{itemCount}</p>
                   <p className="text-[0.5625rem] font-semibold uppercase tracking-wide text-[#94A3B8]">
                     Total scored items
                   </p>
                 </div>
               </div>
               <ul className="min-w-0 flex-1 space-y-3">
-                {PARTS.map((p) => (
-                  <li key={p.name} className="flex items-start gap-2">
-                    <span className={`mt-1.5 size-2.5 shrink-0 rounded-full ${p.color}`} />
+                {(
+                  [
+                    ["Speaking", agg?.estimates?.speaking, "bg-[#16A34A]"],
+                    ["Writing", agg?.estimates?.writing, "bg-[#F59E0B]"],
+                    ["Reading", agg?.estimates?.reading, "bg-[#2b5ce6]"],
+                    ["Listening", agg?.estimates?.listening, "bg-[#7C3AED]"],
+                  ] as const
+                ).map(([name, est, color]) => (
+                  <li key={name} className="flex items-start gap-2">
+                    <span className={`mt-1.5 size-2.5 shrink-0 rounded-full ${color}`} />
                     <div className="min-w-0 flex-1">
-                      <p className="text-sm font-semibold text-[#141B2B]">{p.name}</p>
-                      <p className="text-xs text-[#94A3B8]">{p.items}</p>
+                      <p className="text-sm font-semibold text-[#141B2B]">{name}</p>
+                      <p className="text-xs text-[#94A3B8]">From your scored practice</p>
                     </div>
-                    <span className="text-sm font-bold text-[#141B2B]">{p.pct}</span>
+                    <span className="text-sm font-bold text-[#141B2B]">{estimateLabel(est)}</span>
                   </li>
                 ))}
               </ul>
             </div>
             <p className="mt-4 text-center text-xs text-[#94A3B8]">
-              All parts completed in this mock test.
+              These figures come from your PTE practice history, not a sample report.
             </p>
           </section>
         </div>

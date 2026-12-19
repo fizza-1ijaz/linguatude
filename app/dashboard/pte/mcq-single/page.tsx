@@ -1,12 +1,19 @@
 ﻿import type { Metadata } from "next";
-import { PteMcqSingle } from "@/app/components/dashboard/pte-mcq-single";
+import { LivePracticeScreen } from "@/app/components/dashboard/live-practice-screen";
 
 export const metadata: Metadata = {
-  title: "MCQ Single · Reading | Linguatude",
-  description: "PTE MCQ Single · Reading practice.",
+  title: "MCQ Single Reading | Linguatude",
+  description: "Practice MCQ Single Reading with real questions and server marking.",
   robots: { index: false, follow: false },
 };
 
 export default function Page() {
-  return <PteMcqSingle />;
+  return (
+    <LivePracticeScreen
+      type="mcq_single_r"
+      title="MCQ Single Reading"
+      examId="pte"
+      backHref="/dashboard/pte"
+    />
+  );
 }

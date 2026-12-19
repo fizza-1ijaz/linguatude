@@ -7,6 +7,7 @@ import { DashboardShell } from "@/app/components/dashboard/dashboard-shell";
 import { useDashboardExam } from "@/app/components/dashboard/use-dashboard-exam";
 import { toDashboardExamId } from "@/lib/exam-ids";
 import {
+  advanceMockState,
   createMockSession,
   findActiveMockSessionId,
   listMockHistory,
@@ -23,8 +24,13 @@ const TONE = {
   blue: { text: "text-[#2563EB]", ring: "border-[#2563EB]", bg: "bg-[#DBEAFE]" },
 } as const;
 
-function scoreTone(n: number | null): keyof typeof TONE {
+function scoreTone(n: number | null, scale: string): keyof typeof TONE {
   if (n == null) return "orange";
+  if (scale === "score") {
+    if (n >= 65) return "green";
+    if (n >= 50) return "orange";
+    return "red";
+  }
   if (n >= 7) return "green";
   if (n >= 6) return "orange";
   return "red";
@@ -70,19 +76,24 @@ export function MockHome() {
     };
   }, []);
 
-  async function startFullMock() {
+  async function startMock(kind: "quick" | "full") {
     if (starting) return;
     setStarting(true);
     setError(null);
     setNeedPremium(false);
     try {
-      const session = await createMockSession(examId, "full");
+      const session = await createMockSession(examId, kind);
+      try {
+        await advanceMockState(session.sessionId, "start");
+      } catch {
+        /* start may already be applied by create */
+      }
       try {
         window.sessionStorage.setItem(MOCK_SESSION_KEY, session.sessionId);
       } catch {
         /* ignore */
       }
-      router.push("/dashboard/mock/full");
+      router.push("/dashboard/mock/listening");
     } catch (err) {
       if (err instanceof MockError) {
         if (err.code.includes("permission-denied")) {
@@ -110,7 +121,7 @@ export function MockHome() {
     } catch {
       /* ignore */
     }
-    router.push("/dashboard/mock/full");
+    router.push("/dashboard/mock/listening");
   }
 
   const last = history[0];
@@ -171,10 +182,10 @@ export function MockHome() {
                   <span className="flex size-10 items-center justify-center rounded-full bg-[#F97316] text-white">
                     <BoltIcon />
                   </span>
-                  <h2 className="text-lg font-bold text-[#141B2B]">Full Mock Tests</h2>
+                  <h2 className="text-lg font-bold text-[#141B2B]">Quick Mock Test</h2>
                 </div>
                 <div className="mt-3 flex flex-wrap gap-2">
-                  {["30 minutes", "All 4 skills", "Trial & Premium"].map((t) => (
+                  {["45 minutes", "All 4 skills", "Free, Trial & Premium"].map((t) => (
                     <span
                       key={t}
                       className="rounded-full bg-[#FFEDD5] px-3 py-1 text-xs font-semibold text-[#EA580C]"
@@ -184,16 +195,17 @@ export function MockHome() {
                   ))}
                 </div>
                 <p className="mt-3 text-sm text-[#64748B]">
-                  Test your skills with a complete mock experience. Full mocks are
-                  available with Trial and Premium only — Free includes 0 full mocks.
+                  A shorter mock across all four skills. Questions and timing come
+                  from the server, the same way as the mobile app.
                 </p>
-                <Link
-                  href="/dashboard/premium"
-                  className="mt-4 inline-flex h-11 w-full items-center justify-center gap-1.5 rounded-xl bg-[#2b5ce6] text-sm font-semibold text-white transition hover:bg-[#244FE6]"
+                <button
+                  type="button"
+                  disabled={starting}
+                  onClick={() => void startMock("quick")}
+                  className="mt-4 inline-flex h-11 w-full items-center justify-center gap-1.5 rounded-xl bg-[#2b5ce6] text-sm font-semibold text-white transition hover:bg-[#244FE6] disabled:opacity-60"
                 >
-                  Upgrade to Premium
-                  <span aria-hidden>→</span>
-                </Link>
+                  {starting ? "Starting…" : "Start Quick Mock"}
+                </button>
               </div>
             </section>
 
@@ -212,7 +224,7 @@ export function MockHome() {
                   </span>
                 </div>
                 <div className="mt-3 flex flex-wrap gap-2">
-                  {["30 minutes", "Full exam format", "Trial & Premium"].map((t) => (
+                  {[exam === "pte" ? "~2 hours" : "~165 minutes", "Full exam format", "Trial & Premium"].map((t) => (
                     <span
                       key={t}
                       className="rounded-full bg-[#EFF6FF] px-3 py-1 text-xs font-semibold text-[#2563EB]"
@@ -234,7 +246,7 @@ export function MockHome() {
                   <button
                     type="button"
                     disabled={starting}
-                    onClick={() => void startFullMock()}
+                    onClick={() => void startMock("full")}
                     className="inline-flex h-10 shrink-0 items-center justify-center rounded-xl border border-[#BFDBFE] bg-white px-4 text-sm font-bold text-[#2b5ce6] transition hover:bg-[#EEF2FF] disabled:opacity-60"
                   >
                     {starting ? "Starting…" : "Start Full Mock"}
@@ -255,7 +267,7 @@ export function MockHome() {
             ) : (
               <ul className="mt-4 flex flex-1 flex-col gap-2.5">
                 {history.map((row) => {
-                  const overallTone = scoreTone(row.overall);
+                  const overallTone = scoreTone(row.overall, row.scale);
                   const overall = TONE[overallTone];
                   const tag =
                     row.kind === "quick"
@@ -324,7 +336,7 @@ export function MockHome() {
           <button
             type="button"
             disabled={starting}
-            onClick={() => void startFullMock()}
+            onClick={() => void startMock("full")}
             className="inline-flex h-10 items-center justify-center rounded-xl bg-[#166534] px-4 text-sm font-bold text-white transition hover:bg-[#14532D] disabled:opacity-60"
           >
             {starting ? "Starting…" : "Start Full Mock"}

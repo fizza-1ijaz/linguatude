@@ -38,6 +38,9 @@ export function SecondExamSetup() {
   const [currentExam, setCurrentExam] = useState<ExamId>("ielts");
   const [newExam, setNewExam] = useState<ExamId>("pte");
   const [diagnosticOn, setDiagnosticOn] = useState(false);
+  const [previousScore, setPreviousScore] = useState("");
+  const [targetScore, setTargetScore] = useState("");
+  const [testDate, setTestDate] = useState("");
 
   useEffect(() => {
     try {
@@ -56,16 +59,39 @@ export function SecondExamSetup() {
   const scoreLabel = newExam === "pte" ? "Score" : "Band";
 
   function saveAndContinue() {
-    try {
-      window.localStorage.setItem(EXAM_STORAGE_KEY, newExam);
-    } catch {
-      /* ignore */
-    }
-    if (diagnosticOn) {
-      router.push("/onboarding/diagnostic");
-      return;
-    }
-    router.push("/dashboard");
+    void (async () => {
+      const examChoice = newExam === "pte" ? "pte" : "academic";
+      try {
+        const answers = await import("@/lib/onboarding-answers");
+        const previous = Number(previousScore);
+        const target = Number(targetScore);
+        if (previousScore.trim()) {
+          answers.savePreviousScore(examChoice, {
+            hadPriorTest: true,
+            scores: { overall: previous },
+          });
+        }
+        answers.saveTarget(examChoice, {
+          target: targetScore.trim() && Number.isFinite(target) ? { overall: target } : null,
+          testDate: testDate || null,
+        });
+        await answers.markWorkspaceOnboardingCompleteAsync(examChoice);
+        await answers.switchActiveExam(examChoice);
+        window.localStorage.setItem(EXAM_STORAGE_KEY, newExam);
+      } catch {
+        /* local switch still happens below */
+      }
+      try {
+        window.localStorage.setItem(EXAM_STORAGE_KEY, newExam);
+      } catch {
+        /* ignore */
+      }
+      if (diagnosticOn) {
+        router.push("/onboarding/diagnostic");
+        return;
+      }
+      router.push("/dashboard");
+    })();
   }
 
   return (
@@ -166,10 +192,9 @@ export function SecondExamSetup() {
 
           <div className="mt-3 overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white shadow-sm">
             {DETAIL_ROWS.map((row, i) => (
-              <button
+              <label
                 key={row.id}
-                type="button"
-                className={`flex w-full items-center gap-3 px-4 py-3.5 text-left transition hover:bg-[#F8FAFC] sm:px-5 ${
+                className={`flex w-full items-center gap-3 px-4 py-3.5 text-left sm:px-5 ${
                   i > 0 ? "border-t border-[#F1F5F9]" : ""
                 }`}
               >
@@ -186,11 +211,24 @@ export function SecondExamSetup() {
                     {row.description}
                   </span>
                 </span>
-                <span className="inline-flex items-center gap-1 text-sm font-semibold text-[#2b5ce6]">
-                  Select
-                  <span aria-hidden>›</span>
-                </span>
-              </button>
+                <input
+                  type={row.id === "date" ? "date" : "number"}
+                  step={newExam === "pte" ? "1" : "0.5"}
+                  value={
+                    row.id === "previous"
+                      ? previousScore
+                      : row.id === "target"
+                        ? targetScore
+                        : testDate
+                  }
+                  onChange={(e) => {
+                    if (row.id === "previous") setPreviousScore(e.target.value);
+                    else if (row.id === "target") setTargetScore(e.target.value);
+                    else setTestDate(e.target.value);
+                  }}
+                  className="h-10 w-32 rounded-lg border border-[#E2E8F0] px-2 text-sm"
+                />
+              </label>
             ))}
 
             <div className="flex items-center gap-3 border-t border-[#F1F5F9] px-4 py-3.5 sm:px-5">
@@ -226,12 +264,22 @@ export function SecondExamSetup() {
           <button
             type="button"
             onClick={() => {
-              try {
-                window.localStorage.setItem(EXAM_STORAGE_KEY, newExam);
-              } catch {
-                /* ignore */
-              }
-              router.push("/dashboard");
+              void (async () => {
+                const examChoice = newExam === "pte" ? "pte" : "academic";
+                try {
+                  const answers = await import("@/lib/onboarding-answers");
+                  await answers.markWorkspaceOnboardingCompleteAsync(examChoice);
+                  await answers.switchActiveExam(examChoice);
+                } catch {
+                  /* ignore */
+                }
+                try {
+                  window.localStorage.setItem(EXAM_STORAGE_KEY, newExam);
+                } catch {
+                  /* ignore */
+                }
+                router.push("/dashboard");
+              })();
             }}
             className="text-sm font-semibold text-[#2b5ce6] transition hover:underline"
           >

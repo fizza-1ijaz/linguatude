@@ -1,0 +1,14 @@
+{
+  "name": "linguatude-stripe-functions",
+  "description": "Web-only Stripe billing for Linguatude. Does not replace mobile App Store / Play billing.",
+  "private": true,
+  "main": "index.js",
+  "engines": {
+    "node": "22"
+  },
+  "dependencies": {
+    "firebase-admin": "^13.10.0",
+    "firebase-functions": "^7.3.2",
+    "stripe": "^17.7.0"
+  }
+}

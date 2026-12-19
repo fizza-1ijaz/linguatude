@@ -1,12 +1,5 @@
-import type { Metadata } from "next";
-import { AccountSubscription } from "@/app/components/dashboard/account-subscription";
-
-export const metadata: Metadata = {
-  title: "Premium Trial | Linguatude",
-  description: "Your Premium trial status and allowance.",
-  robots: { index: false, follow: false },
-};
+import { redirect } from "next/navigation";
 
 export default function SubscriptionTrialPage() {
-  return <AccountSubscription variant="trial" />;
+  redirect("/dashboard/account/subscription");
 }

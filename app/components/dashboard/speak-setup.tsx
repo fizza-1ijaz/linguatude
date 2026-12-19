@@ -4,6 +4,7 @@ import { NotificationBellButton } from "@/app/components/dashboard/notification-
 import Link from "next/link";
 import { useState } from "react";
 import { DashboardShell } from "@/app/components/dashboard/dashboard-shell";
+import { useDashboardExam } from "@/app/components/dashboard/use-dashboard-exam";
 
 const FOCUS = [
   { id: "all", label: "All (recommended)" },
@@ -44,6 +45,15 @@ export function SpeakSetup() {
   const [focus, setFocus] = useState<(typeof FOCUS)[number]["id"]>("all");
   const [questionType, setQuestionType] =
     useState<(typeof QUESTION_TYPES)[number]["id"]>("part1");
+  const exam = useDashboardExam();
+  const sessionType =
+    exam === "pte"
+      ? "read_aloud"
+      : questionType === "part2"
+        ? "speaking_part2"
+        : questionType === "part3"
+          ? "speaking_part3"
+          : "speaking_part1";
 
   return (
     <DashboardShell
@@ -178,7 +188,7 @@ export function SpeakSetup() {
 
         <div className="space-y-3 pt-1">
           <Link
-            href="/dashboard/speak/session"
+            href={`/dashboard/speak/session?type=${sessionType}`}
             className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#2b5ce6] text-base font-semibold text-white shadow-sm transition hover:bg-[#244FE6]"
           >
             <PlayIcon />

@@ -10,41 +10,9 @@ import { readOnboardingState } from "@/app/components/onboarding/onboarding-stat
 import { useDashboardExam } from "@/app/components/dashboard/use-dashboard-exam";
 import { getUserDisplayName } from "@/lib/auth";
 import { toDashboardExamId } from "@/lib/exam-ids";
+import { practiceHref } from "@/lib/practice-catalog";
 
 const STORAGE_KEY = "linguatude_daily_goal_modal_dismissed";
-
-const LESSONS = [
-  {
-    skill: "WRITING",
-    title: "Writing Task 1",
-    minutes: "10 MIN",
-    level: "Intermediate",
-    status: "start" as const,
-    iconBg: "bg-[#DBEAFE]",
-    iconColor: "#2b5ce6",
-    Icon: PencilIcon,
-  },
-  {
-    skill: "READING",
-    title: "Scan & Skim",
-    minutes: "10 MIN",
-    level: "Intermediate",
-    status: "next" as const,
-    iconBg: "bg-[#DCFCE7]",
-    iconColor: "#16A34A",
-    Icon: BookLessonIcon,
-  },
-  {
-    skill: "LISTENING",
-    title: "Note-taking",
-    minutes: "10 MIN",
-    level: "Intermediate",
-    status: "next" as const,
-    iconBg: "bg-[#EDE9FE]",
-    iconColor: "#7C3AED",
-    Icon: HeadphoneIcon,
-  },
-] as const;
 
 function formatTestDate(iso: string) {
   const date = new Date(`${iso}T00:00:00`);
@@ -70,6 +38,10 @@ export function DashboardHome() {
   const [goalModalOpen, setGoalModalOpen] = useState(false);
   const [testDate, setTestDate] = useState<string | null>(null);
   const [streak, setStreak] = useState<number | null>(null);
+  const [queue, setQueue] = useState<
+    Array<{ skill: string; type: string; minutes: number; reason: string }>
+  >([]);
+  const [queueReady, setQueueReady] = useState(false);
   const firstName = getUserDisplayName(user).split(/\s+/)[0] || "there";
 
   useEffect(() => {
@@ -106,6 +78,33 @@ export function DashboardHome() {
       cancelled = true;
     };
   }, [user?.uid, examId]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void import("@/lib/plan")
+      .then(({ getStudyPlan }) => getStudyPlan(examId))
+      .then((plan) => {
+        if (cancelled) return;
+        const raw = plan?.todayQueue ?? [];
+        const tasks = raw
+          .filter((t): t is Record<string, unknown> => typeof t === "object" && t !== null)
+          .map((t) => ({
+            skill: String(t.skill ?? "reading"),
+            type: String(t.type ?? ""),
+            minutes: typeof t.minutes === "number" ? t.minutes : 10,
+            reason: String(t.reason ?? "balanced"),
+          }))
+          .filter((t) => t.type);
+        setQueue(tasks.slice(0, 3));
+        setQueueReady(true);
+      })
+      .catch(() => {
+        if (!cancelled) setQueueReady(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [examId]);
 
   useEffect(() => {
     if (!goalModalOpen) return;
@@ -225,7 +224,28 @@ export function DashboardHome() {
                   Today&apos;s lessons
                 </h3>
                 <ul className="mt-3 flex flex-col gap-3">
-                  {LESSONS.map((lesson) => {
+                  {!queueReady ? (
+                    <li className="rounded-2xl border border-[#E2E8F0] bg-white p-4 text-sm text-[#64748B]">
+                      Loading today&apos;s tasks…
+                    </li>
+                  ) : null}
+                  {queueReady && queue.length === 0 ? (
+                    <li className="rounded-2xl border border-[#E2E8F0] bg-white p-4 text-sm text-[#64748B]">
+                      No tasks are queued for today. Open Practice to choose a task.
+                    </li>
+                  ) : null}
+                  {queue.map((task, index) => ({
+                        skill: task.skill.toUpperCase(),
+                        title: task.type.replace(/_/g, " "),
+                        minutes: `${task.minutes} MIN`,
+                        level: task.reason === "balanced" ? "Today" : "Recommended",
+                        status: index === 0 ? ("start" as const) : ("next" as const),
+                        iconBg: "bg-[#DBEAFE]",
+                        iconColor: "#2b5ce6",
+                        Icon: BookLessonIcon,
+                        href: undefined as string | undefined,
+                        type: task.type,
+                      })).map((lesson) => {
                     const Icon = lesson.Icon;
                     const isStart = lesson.status === "start";
                     return (
@@ -257,7 +277,11 @@ export function DashboardHome() {
                           </div>
                           {isStart ? (
                             <Link
-                              href="/dashboard/writing/task1"
+                              href={
+                                "type" in lesson && lesson.type
+                                  ? practiceHref(lesson.type, examId)
+                                  : "/dashboard/skills"
+                              }
                               className="inline-flex h-9 shrink-0 items-center justify-center rounded-lg bg-[#2b5ce6] px-4 text-sm font-semibold text-white transition hover:bg-[#244FE6]"
                             >
                               Start

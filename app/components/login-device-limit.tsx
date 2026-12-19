@@ -1,11 +1,18 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import { DashboardShell } from "@/app/components/dashboard/dashboard-shell";
 import {
   AccountHeaderRight,
   BackToAccount,
 } from "@/app/components/dashboard/account-shared";
+import {
+  listDevices,
+  registerThisDevice,
+  removeDevice,
+  type RegisteredDevice,
+} from "@/lib/devices";
 
 type LimitDevice = {
   id: string;
@@ -44,6 +51,13 @@ const DEVICES: LimitDevice[] = [
 ];
 
 export function LoginDeviceLimit() {
+  const [devices, setDevices] = useState<RegisteredDevice[]>([]);
+  const [busy, setBusy] = useState<string | null>(null);
+
+  useEffect(() => {
+    void listDevices().then(setDevices).catch(() => setDevices([]));
+  }, []);
+
   return (
     <DashboardShell
       title="Sign in on a 4th device"
@@ -69,18 +83,18 @@ export function LoginDeviceLimit() {
         </div>
 
         <h2 className="mt-6 text-base font-bold text-[#141B2B]">
-          Your Devices (3/3)
+          Your Devices ({devices.length}/3)
         </h2>
 
         <ul className="mt-3 grid grid-cols-1 gap-3 lg:grid-cols-3">
-          {DEVICES.map((device) => (
+          {devices.map((device) => (
             <li
               key={device.id}
               className="rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-sm"
             >
               <div className="flex items-start gap-3">
                 <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-[#DBEAFE] text-[#2b5ce6]">
-                  {device.kind === "laptop" ? <LaptopIcon /> : <PhoneIcon />}
+                  {device.platform === "web" ? <LaptopIcon /> : <PhoneIcon />}
                 </span>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-start justify-between gap-2">
@@ -88,7 +102,7 @@ export function LoginDeviceLimit() {
                       <p className="text-base font-bold text-[#141B2B]">
                         {device.name}
                       </p>
-                      <p className="text-sm text-[#64748B]">{device.os}</p>
+                      <p className="text-sm text-[#64748B]">{device.platform}</p>
                     </div>
                     <span className="text-[#CBD5E1]" aria-hidden>
                       ›
@@ -96,14 +110,27 @@ export function LoginDeviceLimit() {
                   </div>
                   <p className="mt-2 flex items-center gap-1.5 text-xs text-[#64748B]">
                     <PinIcon />
-                    {device.location}
+                    {device.platform}
                   </p>
                   <p className="mt-1 flex items-center gap-1.5 text-xs text-[#64748B]">
                     <ClockIcon />
-                    Last active: {device.lastActive}
+                    Last active:{" "}
+                    {device.lastActive
+                      ? device.lastActive.toLocaleString()
+                      : "Unknown"}
                   </p>
                   <button
                     type="button"
+                    disabled={busy === device.id}
+                    onClick={() => {
+                      setBusy(device.id);
+                      void removeDevice(device.id)
+                        .then(() => listDevices())
+                        .then(setDevices)
+                        .then(() => registerThisDevice())
+                        .catch(() => undefined)
+                        .finally(() => setBusy(null));
+                    }}
                     className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-[#FEE2E2] px-3 py-2 text-xs font-semibold text-[#DC2626] transition hover:bg-[#FECACA]"
                   >
                     <TrashIcon />

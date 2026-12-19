@@ -1,9 +1,25 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 import { DashboardShell } from "@/app/components/dashboard/dashboard-shell";
+import { openStripePortal } from "@/lib/functions-billing";
 
 export function PremiumRestore() {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function restore() {
+    setBusy(true);
+    setError(null);
+    try {
+      await openStripePortal("/dashboard/premium");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not restore billing.");
+      setBusy(false);
+    }
+  }
+
   return (
     <DashboardShell
       title="Restore Purchase"
@@ -23,11 +39,16 @@ export function PremiumRestore() {
         <div className="mt-8 w-full rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-[0_8px_24px_-16px_rgba(15,23,42,0.16)] sm:p-6">
           <button
             type="button"
-            className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#2b5ce6] text-sm font-bold text-white shadow-[0_10px_20px_-10px_rgba(43,92,230,0.7)] transition hover:bg-[#244FE6]"
+            disabled={busy}
+            onClick={() => void restore()}
+            className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#2b5ce6] text-sm font-bold text-white shadow-[0_10px_20px_-10px_rgba(43,92,230,0.7)] transition hover:bg-[#244FE6] disabled:cursor-not-allowed disabled:opacity-60"
           >
             <RestoreIcon className="size-4 text-white" />
-            Restore Purchase
+            {busy ? "Opening billing…" : "Restore Purchase"}
           </button>
+          {error ? (
+            <p className="mt-3 text-sm text-[#B91C1C]">{error}</p>
+          ) : null}
 
           <div className="my-5 flex items-center gap-3">
             <span className="h-px flex-1 bg-[#E2E8F0]" />

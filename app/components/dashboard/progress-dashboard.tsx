@@ -23,7 +23,7 @@ const SKILL_META = [
     name: "Listening",
     color: "#7C3AED",
     iconBg: "bg-[#F3E8FF]",
-    href: "/dashboard/progress/skills/writing",
+    href: "/dashboard/progress/skills/writing?skill=listening",
     Icon: HeadphonesIcon,
   },
   {
@@ -31,7 +31,7 @@ const SKILL_META = [
     name: "Reading",
     color: "#2563EB",
     iconBg: "bg-[#DBEAFE]",
-    href: "/dashboard/progress/skills/writing",
+    href: "/dashboard/progress/skills/writing?skill=reading",
     Icon: BookIcon,
   },
   {
@@ -39,7 +39,7 @@ const SKILL_META = [
     name: "Writing",
     color: "#EA580C",
     iconBg: "bg-[#FFEDD5]",
-    href: "/dashboard/progress/skills/writing",
+    href: "/dashboard/progress/skills/writing?skill=writing",
     Icon: PenIcon,
   },
   {
@@ -47,7 +47,7 @@ const SKILL_META = [
     name: "Speaking",
     color: "#16A34A",
     iconBg: "bg-[#DCFCE7]",
-    href: "/dashboard/progress/skills/writing",
+    href: "/dashboard/progress/skills/writing?skill=speaking",
     Icon: MicIcon,
   },
 ] as const;
@@ -61,13 +61,7 @@ function trackScore(est: SkillEstimate | undefined): number {
 }
 
 function skillDisplay(est: SkillEstimate | undefined): string {
-  if (!est) return "Not enough data";
-  const single = estimateLabel(est);
-  if (single !== "Not enough data") return single;
-  if (est.low !== est.high) {
-    return `${est.low.toFixed(1)}–${est.high.toFixed(1)}`;
-  }
-  return "Not enough data";
+  return estimateLabel(est);
 }
 
 export function ProgressDashboard() {

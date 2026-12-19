@@ -1,3 +1,4 @@
+import { RequireOnboarding } from "@/app/components/dashboard/require-onboarding";
 import { RequireAuth } from "@/app/components/require-auth";
 
 export default function DashboardLayout({
@@ -5,5 +6,9 @@ export default function DashboardLayout({
 }: {
   children: React.ReactNode;
 }) {
-  return <RequireAuth>{children}</RequireAuth>;
+  return (
+    <RequireAuth>
+      <RequireOnboarding>{children}</RequireOnboarding>
+    </RequireAuth>
+  );
 }

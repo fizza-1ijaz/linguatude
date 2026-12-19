@@ -69,7 +69,9 @@ type DiagnosticSessionValue = {
   prepare: (exam: ExamChoice) => Promise<void>;
   retry: (exam: ExamChoice) => Promise<void>;
   getListeningAudio: () => Promise<Uint8Array>;
-  submitListening: (answers: Record<string, string>) => Promise<boolean>;
+  submitListening: (
+    answers: Record<string, string | string[]>,
+  ) => Promise<boolean>;
   submitReading: (optionId: string) => Promise<boolean>;
   submitWriting: (text: string) => Promise<boolean>;
   submitSpeaking: (blob: Blob, durationMs: number) => Promise<boolean>;
@@ -290,7 +292,8 @@ export function DiagnosticSessionProvider({
   );
 
   const submitListening = useCallback(
-    (answers: Record<string, string>) => save("listening", { answers }),
+    (answers: Record<string, string | string[]>) =>
+      save("listening", { answers }),
     [save],
   );
 

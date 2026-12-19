@@ -65,6 +65,25 @@ export function examChosen(exam: ExamChoice) {
   }, "examChosen");
 }
 
+export function savePurpose(
+  exam: ExamChoice,
+  reason: string,
+  other: string,
+) {
+  const examId = toExamId(exam);
+  if (!examId) return;
+  fireAndForget(
+    () =>
+      saveWorkspace(examId, {
+        purpose: {
+          reason,
+          other: reason === "other" ? other.trim() : null,
+        },
+      }),
+    "purpose",
+  );
+}
+
 export function saveDailyMinutes(exam: ExamChoice, minutes: number) {
   const examId = toExamId(exam);
   if (!examId) return;

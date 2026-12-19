@@ -1,12 +1,11 @@
 import type { Metadata } from "next";
-import { SpeakExam } from "@/app/components/dashboard/speak-exam";
+import { SpeakExamLive } from "@/app/components/dashboard/speak-exam-live";
 
 export const metadata: Metadata = {
-  title: "Exam Simulation | Linguatude",
-  description: "Full IELTS-style speaking exam simulation.",
+  title: "Speaking exam | Linguatude",
   robots: { index: false, follow: false },
 };
 
 export default function SpeakExamRunPage() {
-  return <SpeakExam />;
+  return <SpeakExamLive />;
 }

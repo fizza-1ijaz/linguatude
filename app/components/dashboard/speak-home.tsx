@@ -2,51 +2,47 @@
 
 import { NotificationBellButton } from "@/app/components/dashboard/notification-bell-button";
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import { DashboardShell } from "@/app/components/dashboard/dashboard-shell";
 import {
-  demoScoreFromBand,
-  formatEstimateValue,
   scoreNoun,
   useDashboardExam,
 } from "@/app/components/dashboard/use-dashboard-exam";
-
-const RECENT = [
-  {
-    title: "Practice Mode, Aug 21",
-    bandValue: 6.5,
-    tag: "Fluency",
-    border: "border-l-[#2b5ce6]",
-    cardBg: "bg-[#F5F8FF]",
-    tagText: "text-[#2b5ce6]",
-    iconBg: "bg-[#EEF2FF]",
-    Icon: ChatSessionIcon,
-  },
-  {
-    title: "Exam Simulation, Aug 18",
-    bandValue: 6.0,
-    tag: "Vocabulary",
-    border: "border-l-[#7C3AED]",
-    cardBg: "bg-[#F9F5FF]",
-    tagText: "text-[#7C3AED]",
-    iconBg: "bg-[#F3E8FF]",
-    Icon: WaveSessionIcon,
-  },
-  {
-    title: "Practice Mode, Aug 15",
-    bandValue: 6.5,
-    tag: "Grammar",
-    border: "border-l-[#16A34A]",
-    cardBg: "bg-[#F3FCF6]",
-    tagText: "text-[#16A34A]",
-    iconBg: "bg-[#DCFCE7]",
-    Icon: SpeakSessionIcon,
-  },
-] as const;
+import { estimateLabel, getAggregates } from "@/lib/aggregates";
+import {
+  isSpeakingAttempt,
+  listScoredAttempts,
+  type HistoryAttempt,
+} from "@/lib/attempt-history";
+import { toDashboardExamId } from "@/lib/exam-ids";
+import { taskForType } from "@/lib/practice-catalog";
 
 export function SpeakHome() {
   const exam = useDashboardExam();
+  const examId = toDashboardExamId(exam);
   const noun = scoreNoun(exam);
-  const estimate = demoScoreFromBand(6.5, exam);
+  const [estimate, setEstimate] = useState("Not enough data");
+  const [streak, setStreak] = useState<number | null>(null);
+  const [recent, setRecent] = useState<HistoryAttempt[]>([]);
+  const [sessionCount, setSessionCount] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    void getAggregates(examId).then((agg) => {
+      if (cancelled) return;
+      setEstimate(estimateLabel(agg?.estimates?.speaking));
+      setStreak(typeof agg?.streak?.current === "number" ? agg.streak.current : null);
+    });
+    void listScoredAttempts(examId).then((rows) => {
+      if (cancelled) return;
+      const speaking = rows.filter(isSpeakingAttempt);
+      setSessionCount(speaking.length);
+      setRecent(speaking.slice(0, 5));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [examId]);
 
   return (
     <DashboardShell
@@ -58,7 +54,7 @@ export function SpeakHome() {
             className="inline-flex items-center gap-1.5 rounded-full bg-[#FFF7ED] px-3 py-1.5 text-sm font-semibold text-[#EA580C] ring-1 ring-[#FED7AA]/80"
           >
             <FlameIcon className="size-4 text-[#F97316]" />
-            7 Day Streak
+            {streak == null ? "Streak" : `${streak} Day Streak`}
           </Link>
           <NotificationBellButton />
         </div>
@@ -78,7 +74,7 @@ export function SpeakHome() {
               AI coach gives feedback between every response.
             </p>
             <Link
-              href="/dashboard/speak/setup"
+              href="/dashboard/speak/session"
               className="mt-5 inline-flex items-center gap-1 text-sm font-semibold text-[#EA580C] transition hover:underline"
             >
               Start Practice
@@ -119,7 +115,7 @@ export function SpeakHome() {
                 Speaking estimate
               </p>
               <p className="mt-2 text-3xl font-bold tabular-nums text-[#2b5ce6]">
-                {formatEstimateValue(estimate, exam)}
+                {estimate}
               </p>
               <p className="mt-0.5 text-xs font-medium text-[#94A3B8]">
                 (estimated {noun.toLowerCase()})
@@ -128,7 +124,13 @@ export function SpeakHome() {
             <div className="rounded-2xl bg-[#EFF6FF] px-5 py-4 text-center sm:py-5">
               <p className="text-sm font-medium text-[#64748B]">Last session</p>
               <p className="mt-2 text-xl font-bold text-[#141B2B] sm:text-2xl">
-                Aug 21, 2026
+                {recent[0]?.createdAt
+                  ? recent[0].createdAt.toLocaleDateString(undefined, {
+                      day: "numeric",
+                      month: "short",
+                      year: "numeric",
+                    })
+                  : "No sessions yet"}
               </p>
             </div>
             <div className="rounded-2xl bg-[#EFF6FF] px-5 py-4 text-center sm:py-5">
@@ -136,7 +138,7 @@ export function SpeakHome() {
                 Sessions completed
               </p>
               <p className="mt-2 text-3xl font-bold tabular-nums text-[#2b5ce6]">
-                12
+                {sessionCount}
               </p>
             </div>
           </div>
@@ -157,40 +159,36 @@ export function SpeakHome() {
               </Link>
             </div>
             <ul className="mt-3 flex flex-col gap-3">
-              {RECENT.map((row) => {
-                const Icon = row.Icon;
-                return (
-                  <li key={row.title}>
-                    <div
-                      className={`flex items-center gap-3 rounded-2xl border border-[#E2E8F0] border-l-[3px] p-3.5 shadow-[0_4px_14px_-8px_rgba(15,23,42,0.18)] sm:gap-4 sm:p-4 ${row.border} ${row.cardBg}`}
-                    >
-                      <span
-                        className={`flex size-10 shrink-0 items-center justify-center rounded-full ${row.iconBg}`}
-                      >
-                        <Icon />
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <p className="text-sm font-bold text-[#141B2B] sm:text-base">
-                          {row.title}{" "}
-                          <span className="font-semibold text-[#64748B]">
-                            • {noun}{" "}
-                            {formatEstimateValue(
-                              demoScoreFromBand(row.bandValue, exam),
-                              exam,
-                            )}
-                          </span>
-                        </p>
-                      </div>
-                      <span
-                        className={`inline-flex shrink-0 items-center gap-0.5 rounded-md bg-white px-2 py-1 text-xs font-semibold shadow-sm sm:text-sm ${row.tagText}`}
-                      >
-                        {row.tag}
-                        <ChevronRightIcon className="size-3.5" />
-                      </span>
+              {recent.length === 0 ? (
+                <li className="rounded-2xl border border-[#E2E8F0] bg-white p-4 text-sm text-[#64748B]">
+                  No scored speaking sessions yet.
+                </li>
+              ) : null}
+              {recent.map((row) => (
+                <li key={row.id}>
+                  <div className="flex items-center gap-3 rounded-2xl border border-[#E2E8F0] border-l-[3px] border-l-[#2b5ce6] bg-[#F5F8FF] p-3.5 shadow-[0_4px_14px_-8px_rgba(15,23,42,0.18)] sm:gap-4 sm:p-4">
+                    <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#EEF2FF]">
+                      <ChatSessionIcon />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-bold text-[#141B2B] sm:text-base">
+                        {row.type ? taskForType(row.type)?.title ?? row.type : "Speaking"}{" "}
+                        <span className="font-semibold text-[#64748B]">
+                          • {noun} {row.score == null ? "—" : row.score}
+                        </span>
+                      </p>
+                      <p className="mt-0.5 text-xs text-[#64748B]">
+                        {row.createdAt
+                          ? row.createdAt.toLocaleDateString(undefined, {
+                              day: "numeric",
+                              month: "short",
+                            })
+                          : row.mode}
+                      </p>
                     </div>
-                  </li>
-                );
-              })}
+                  </div>
+                </li>
+              ))}
             </ul>
           </section>
 

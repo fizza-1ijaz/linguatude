@@ -1,0 +1,320 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { DashboardShell } from "@/app/components/dashboard/dashboard-shell";
+import { LiveItemBody } from "@/app/components/dashboard/live-item-body";
+import { useDashboardExam } from "@/app/components/dashboard/use-dashboard-exam";
+import { fetchExamItem, type ExamItem } from "@/lib/diagnostic";
+import { toDashboardExamId } from "@/lib/exam-ids";
+import { nextPracticeItem } from "@/lib/items";
+import {
+  buildResponse,
+  emptyAnswer,
+  isAnswerComplete,
+  type LiveAnswer,
+} from "@/lib/live-answer";
+import { kindForType, taskForType } from "@/lib/practice-catalog";
+import {
+  startSpeakingRecorder,
+  submitSpeakingRecording,
+  type RecorderHandle,
+} from "@/lib/speaking-recorder";
+import {
+  submitAndScoreText,
+  submitAndScoreWriting,
+  waitForAttempt,
+  type AttemptDoc,
+} from "@/lib/attempts";
+
+export function LivePracticeScreen({
+  type,
+  title,
+  backHref,
+  examId: examIdProp,
+  mode = "practice",
+  hideScore = false,
+  continueLabel,
+  onFinished,
+}: {
+  type: string;
+  title?: string;
+  backHref: string;
+  examId?: string;
+  mode?: string;
+  hideScore?: boolean;
+  continueLabel?: string;
+  onFinished?: (attempt: AttemptDoc) => void;
+}) {
+  const exam = useDashboardExam();
+  const examId = examIdProp ?? toDashboardExamId(exam);
+  const task = taskForType(type);
+  const heading = title ?? task?.title ?? "Practice";
+  const kind = kindForType(type);
+
+  const [item, setItem] = useState<ExamItem | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [answer, setAnswer] = useState<LiveAnswer>(emptyAnswer(null));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<AttemptDoc | null>(null);
+  const [recording, setRecording] = useState(false);
+  const recorderRef = useRef<RecorderHandle | null>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    setResult(null);
+    setRecording(false);
+    try {
+      const next = await nextPracticeItem(examId, type);
+      if (next && !next.examId) next.examId = examId;
+      setItem(next);
+      setAnswer(emptyAnswer(next));
+      if (!next) setError("No question is available for this task yet.");
+    } catch (err) {
+      setItem(null);
+      setError(err instanceof Error ? err.message : "Could not load a question.");
+    } finally {
+      setLoading(false);
+    }
+  }, [examId, type]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  async function submitObjectiveOrWriting() {
+    if (!item || busy || !isAnswerComplete(item, answer)) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const response = buildResponse(item, answer);
+      const attemptId =
+        kind === "writing"
+          ? await submitAndScoreWriting({
+              examId,
+              itemId: item.id,
+              response,
+              mode,
+            })
+          : await submitAndScoreText({
+              examId,
+              itemId: item.id,
+              response,
+              mode,
+            });
+      const scored = await waitForAttempt(attemptId, kind === "writing" ? 180000 : 60000);
+      setResult(scored);
+      if (scored.status === "failed") {
+        setError(scored.error || "This answer could not be scored.");
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not submit your answer.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function startRecord() {
+    setError(null);
+    try {
+      recorderRef.current = await startSpeakingRecorder();
+      setRecording(true);
+    } catch {
+      setError("Microphone access is required to record this answer.");
+    }
+  }
+
+  async function stopRecord() {
+    if (!item || busy) return;
+    const handle = recorderRef.current;
+    recorderRef.current = null;
+    setRecording(false);
+    if (!handle) return;
+    setBusy(true);
+    try {
+      const blob = await handle.stop();
+      if (!blob.size) throw new Error("The recording was empty. Try again.");
+      const attemptId = await submitSpeakingRecording({
+        examId,
+        itemId: item.id,
+        blob,
+        mode,
+      });
+      try {
+        window.sessionStorage.setItem("linguatude_last_speaking_attempt", attemptId);
+      } catch {
+        /* ignore */
+      }
+      const scored = await waitForAttempt(attemptId, 180000);
+      setResult(scored);
+      if (scored.status === "failed") {
+        setError(scored.error || "This recording could not be scored.");
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not upload the recording.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const scores = result?.scores ?? null;
+
+  return (
+    <DashboardShell
+      title={heading}
+      contentBgClassName="bg-white"
+      mainClassName="flex flex-1 flex-col px-4 py-5 sm:px-6 lg:px-[1cm]"
+      headerLeft={
+        <Link
+          href={backHref}
+          className="inline-flex size-10 items-center justify-center rounded-full bg-white shadow-sm ring-1 ring-[#E2E8F0]"
+          aria-label="Back"
+        >
+          ←
+        </Link>
+      }
+    >
+      <div className="mx-auto w-full max-w-3xl space-y-4 pb-10">
+        {loading ? <p className="text-sm text-[#64748B]">Loading a real question…</p> : null}
+        {error ? (
+          <p className="rounded-xl border border-red-200 bg-[#FEF2F2] px-4 py-3 text-sm text-red-700">
+            {error}
+          </p>
+        ) : null}
+        {item && !result ? (
+          <>
+            <LiveItemBody
+              item={item}
+              examId={examId}
+              answer={answer}
+              onChange={setAnswer}
+              disabled={busy || recording}
+            />
+            {kind === "speaking" ? (
+              <div className="flex flex-wrap gap-3">
+                {!recording ? (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void startRecord()}
+                    className="inline-flex h-11 items-center rounded-xl bg-[#2b5ce6] px-5 text-sm font-semibold text-white disabled:opacity-60"
+                  >
+                    {busy ? "Scoring…" : "Start recording"}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => void stopRecord()}
+                    className="inline-flex h-11 items-center rounded-xl bg-[#DC2626] px-5 text-sm font-semibold text-white"
+                  >
+                    Stop and submit
+                  </button>
+                )}
+              </div>
+            ) : (
+              <button
+                type="button"
+                disabled={busy || !isAnswerComplete(item, answer)}
+                onClick={() => void submitObjectiveOrWriting()}
+                className="inline-flex h-11 items-center rounded-xl bg-[#2b5ce6] px-5 text-sm font-semibold text-white disabled:opacity-50"
+              >
+                {busy ? "Marking…" : "Submit answer"}
+              </button>
+            )}
+          </>
+        ) : null}
+        {result && scores && !hideScore ? (
+          <ScoreCard scores={scores} status={result.status} />
+        ) : null}
+        {result ? (
+          <button
+            type="button"
+            onClick={() => {
+              if (onFinished) onFinished(result);
+              else void load();
+            }}
+            className="inline-flex h-11 items-center rounded-xl border border-[#2b5ce6] px-5 text-sm font-semibold text-[#2b5ce6]"
+          >
+            {continueLabel ?? "Next question"}
+          </button>
+        ) : null}
+        {!item && !loading ? (
+          <button
+            type="button"
+            onClick={() => void load()}
+            className="text-sm font-semibold text-[#2b5ce6]"
+          >
+            Try again
+          </button>
+        ) : null}
+      </div>
+    </DashboardShell>
+  );
+}
+
+export function ScoreCard({
+  scores,
+  status,
+}: {
+  scores: Record<string, unknown>;
+  status: string;
+}) {
+  const overall =
+    typeof scores.overall === "number"
+      ? scores.overall
+      : typeof scores.score === "number"
+        ? scores.score
+        : null;
+  const max = typeof scores.maxScore === "number" ? scores.maxScore : null;
+  const explanation =
+    typeof scores.explanation === "string" ? scores.explanation : null;
+  const improvements = Array.isArray(scores.improvements)
+    ? scores.improvements.filter((x): x is string => typeof x === "string")
+    : [];
+  const strengths = Array.isArray(scores.strengths)
+    ? scores.strengths.filter((x): x is string => typeof x === "string")
+    : [];
+
+  return (
+    <section className="rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-4">
+      <p className="text-sm font-bold text-[#141B2B]">
+        {status === "failed" ? "Not scored" : "Marked"}
+      </p>
+      {overall != null ? (
+        <p className="mt-2 text-2xl font-bold text-[#2b5ce6]">
+          {overall}
+          {max != null ? ` / ${max}` : ""}
+        </p>
+      ) : null}
+      {typeof scores.correct === "boolean" ? (
+        <p className="mt-1 text-sm text-[#475569]">
+          {scores.correct ? "Correct" : "Not fully correct"}
+        </p>
+      ) : null}
+      {explanation ? <p className="mt-2 text-sm text-[#334155]">{explanation}</p> : null}
+      {strengths.length ? (
+        <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-[#166534]">
+          {strengths.map((s) => (
+            <li key={s}>{s}</li>
+          ))}
+        </ul>
+      ) : null}
+      {improvements.length ? (
+        <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-[#9A3412]">
+          {improvements.map((s) => (
+            <li key={s}>{s}</li>
+          ))}
+        </ul>
+      ) : null}
+    </section>
+  );
+}
+
+/** Used by mock runner to load the server-chosen item. */
+export async function loadMockItem(examId: string, itemId: string) {
+  const item = await fetchExamItem(examId, itemId);
+  if (item) item.examId = examId;
+  return item;
+}

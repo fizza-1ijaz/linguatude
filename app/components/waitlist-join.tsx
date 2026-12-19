@@ -59,6 +59,20 @@ export function WaitlistJoin() {
         }),
       });
       if (!res.ok) throw new Error("Submission failed");
+      try {
+        const { auth, db } = await import("@/lib/firebase");
+        const uid = auth.currentUser?.uid;
+        if (uid) {
+          const { doc, serverTimestamp, setDoc } = await import("firebase/firestore");
+          await setDoc(doc(db, "waitlist", `${uid}_${exam}`), {
+            email,
+            source: exam,
+            createdAt: serverTimestamp(),
+          });
+        }
+      } catch (err) {
+        console.warn("waitlist firestore:", err);
+      }
       router.push(`/waitlist/success?exam=${exam}`);
     } catch {
       setStatus("error");

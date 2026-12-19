@@ -61,7 +61,7 @@ const QUESTIONS = [
   },
 ] as const;
 
-type Answers = Record<string, number | null>;
+type Answers = Record<string, number | number[] | string | null>;
 
 function formatTime(totalSeconds: number) {
   const s = Math.max(0, Math.floor(totalSeconds));
@@ -98,17 +98,31 @@ export function DiagnosticListeningTest() {
     ? liveQuestions.map((q) => ({
         id: q.id,
         prompt: q.text,
-        hint: "Choose ONE answer",
+        hint:
+          q.kind === "multiple"
+            ? `Choose ${q.pick} answers`
+            : q.kind === "gap"
+              ? `Write no more than ${q.maxWords} words`
+              : "Choose ONE answer",
         options: q.options,
         optionIds: q.optionIds,
+        kind: q.kind,
+        pick: q.pick,
       }))
     : QUESTIONS.map((q) => ({
         ...q,
         optionIds: q.options.map((_, i) => String(i)),
+        kind: "single" as const,
+        pick: 1,
       }));
 
   const questionsLocked = !audioDone;
-  const answeredCount = questionList.filter((q) => answers[q.id] != null).length;
+  const answeredCount = questionList.filter((q) => {
+    const value = answers[q.id];
+    if (q.kind === "gap") return typeof value === "string" && value.trim().length > 0;
+    if (q.kind === "multiple") return Array.isArray(value) && value.length > 0;
+    return typeof value === "number";
+  }).length;
   const allAnswered = answeredCount === questionList.length;
   const canSubmit = !questionsLocked && allAnswered && !submitting;
 
@@ -236,11 +250,19 @@ export function DiagnosticListeningTest() {
     setSubmitting(true);
     endedRef.current = true;
     if (session.isLive) {
-      const mapped: Record<string, string> = {};
+      const mapped: Record<string, string | string[]> = {};
       for (const q of questionList) {
-        const idx = answers[q.id];
-        if (idx == null) continue;
-        mapped[q.id] = q.optionIds[idx] ?? String(idx);
+        const value = answers[q.id];
+        if (q.kind === "gap" && typeof value === "string" && value.trim()) {
+          mapped[q.id] = value.trim();
+        } else if (q.kind === "multiple" && Array.isArray(value)) {
+          mapped[q.id] = value
+            .slice()
+            .sort((a, b) => a - b)
+            .map((idx) => q.optionIds[idx] ?? String(idx));
+        } else if (typeof value === "number") {
+          mapped[q.id] = q.optionIds[value] ?? String(value);
+        }
       }
       await session.submitListening(mapped);
     }
@@ -526,19 +548,44 @@ export function DiagnosticListeningTest() {
                         </p>
                         <p className="mt-0.5 text-sm text-[#9CA3AF]">{q.hint}</p>
 
-                        {!questionsLocked ? (
+                        {!questionsLocked && q.kind === "gap" ? (
+                          <input
+                            value={typeof selected === "string" ? selected : ""}
+                            onChange={(e) =>
+                              setAnswers((prev) => ({
+                                ...prev,
+                                [q.id]: e.target.value,
+                              }))
+                            }
+                            className="mt-3 h-11 w-full rounded-xl border border-[#E2E8F0] px-3 text-sm"
+                          />
+                        ) : null}
+                        {!questionsLocked && q.kind !== "gap" ? (
                           <div className="mt-3 flex flex-col gap-2">
                             {q.options.map((opt, oi) => {
-                              const checked = selected === oi;
+                              const checked =
+                                q.kind === "multiple"
+                                  ? Array.isArray(selected) && selected.includes(oi)
+                                  : selected === oi;
                               return (
                                 <button
                                   key={opt}
                                   type="button"
                                   onClick={() =>
-                                    setAnswers((prev) => ({
-                                      ...prev,
-                                      [q.id]: oi,
-                                    }))
+                                    setAnswers((prev) => {
+                                      if (q.kind !== "multiple") {
+                                        return { ...prev, [q.id]: oi };
+                                      }
+                                      const current = Array.isArray(prev[q.id])
+                                        ? [...(prev[q.id] as number[])]
+                                        : [];
+                                      const next = current.includes(oi)
+                                        ? current.filter((n) => n !== oi)
+                                        : current.length >= q.pick
+                                          ? current
+                                          : [...current, oi];
+                                      return { ...prev, [q.id]: next };
+                                    })
                                   }
                                   className={`flex items-center gap-3 rounded-xl border px-3 py-2.5 text-left text-sm transition ${
                                     checked

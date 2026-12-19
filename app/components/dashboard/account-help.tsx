@@ -66,6 +66,7 @@ export function AccountHelp() {
   const [issue, setIssue] = useState("");
   const [details, setDetails] = useState("");
   const [submitted, setSubmitted] = useState(false);
+  const [article, setArticle] = useState<{ title: string; body: string[] } | null>(null);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -99,6 +100,17 @@ export function AccountHelp() {
             />
           </label>
 
+          {article ? (
+            <section className="rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-4">
+              <h3 className="text-base font-bold text-[#141B2B]">{article.title}</h3>
+              {article.body.map((para) => (
+                <p key={para} className="mt-2 text-sm leading-6 text-[#475569]">
+                  {para}
+                </p>
+              ))}
+            </section>
+          ) : null}
+
           <div>
             <h3 className="text-base font-bold text-[#141B2B]">Help topics</h3>
             {filtered.length > 0 ? (
@@ -107,6 +119,20 @@ export function AccountHelp() {
                   <button
                     key={topic.title}
                     type="button"
+                    onClick={() => {
+                      void fetch("/help_articles.json")
+                        .then((res) => res.json())
+                        .then((data: { articles?: Array<{ title: string; body: string[]; keywords?: string[] }> }) => {
+                          const q = topic.title.toLowerCase();
+                          const hit = (data.articles ?? []).find(
+                            (a) =>
+                              a.title.toLowerCase().includes(q.split(" ")[0] ?? "") ||
+                              (a.keywords ?? []).some((k) => q.includes(k)),
+                          );
+                          setArticle(hit ?? { title: topic.title, body: [topic.description] });
+                        })
+                        .catch(() => setArticle({ title: topic.title, body: [topic.description] }));
+                    }}
                     className="flex items-center gap-3 rounded-xl border border-[#E2E8F0] bg-white px-4 py-3.5 text-left transition hover:border-[#CBD5E1] hover:bg-[#F8FAFC]"
                   >
                     <span

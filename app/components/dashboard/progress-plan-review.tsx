@@ -14,41 +14,6 @@ import { getStudyPlan, type StudyPlanInfo } from "@/lib/plan";
 
 const DAY_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
 
-const WEEK_ROWS = [
-  {
-    when: "Mon–Tue",
-    days: "2 days",
-    tone: "purple" as const,
-    task: "Essay x2",
-    detail: "Write two timed essays and review feedback.",
-    tag: "2 tasks",
-  },
-  {
-    when: "Wed",
-    days: "1 day",
-    tone: "green" as const,
-    task: "SWT drills",
-    detail: "Short Writing Task practice drills.",
-    tag: "Drills",
-  },
-  {
-    when: "Thu–Fri",
-    days: "2 days",
-    tone: "blue" as const,
-    task: "Repeat Sentence",
-    detail: "Focus on accuracy and fluency.",
-    tag: "Drills",
-  },
-  {
-    when: "Sat",
-    days: "1 day",
-    tone: "orange" as const,
-    task: "Quick Mock",
-    detail: "Full-length practice test.",
-    tag: "Mock",
-  },
-] as const;
-
 const TONE = {
   purple: {
     bg: "bg-[#F3E8FF]",
@@ -165,11 +130,32 @@ export function ProgressPlanReview() {
           </div>
 
           <div className="mt-5 divide-y divide-[#E2E8F0] border-t border-[#E2E8F0]">
-            {WEEK_ROWS.map((row) => {
+            {(plan?.todayQueue?.length
+              ? plan.todayQueue
+                  .filter((t): t is Record<string, unknown> => typeof t === "object" && t !== null)
+                  .map((task, index) => ({
+                    when: index === 0 ? "Today" : "Next",
+                    days: `${typeof task.minutes === "number" ? task.minutes : 10} min`,
+                    tone: (index === 0 ? "blue" : "green") as "blue" | "green",
+                    task: String(task.type ?? "Practice").replace(/_/g, " "),
+                    detail: `${String(task.skill ?? "skill")} · ${String(task.reason ?? "balanced")}`,
+                    tag: String(task.skill ?? "task"),
+                  }))
+              : [
+                  {
+                    when: "Today",
+                    days: plan?.restDay ? "Rest day" : "No queue yet",
+                    tone: "blue" as const,
+                    task: plan?.restDay ? "Rest day" : "No tasks queued",
+                    detail: "The server builds today's queue from your plan.",
+                    tag: "Plan",
+                  },
+                ]
+            ).map((row) => {
               const tone = TONE[row.tone];
               return (
                 <div
-                  key={row.when}
+                  key={`${row.when}-${row.task}-${row.days}`}
                   className="flex flex-wrap items-center gap-3 py-4 sm:flex-nowrap sm:gap-4"
                 >
                   <div className="flex w-full items-center gap-2.5 sm:w-36">
@@ -195,9 +181,7 @@ export function ProgressPlanReview() {
                     </div>
                   </div>
                   <span
-                    className={`ml-auto shrink-0 rounded-full px-2.5 py-1 text-xs font-bold ${
-                      row.tone === "purple" ? tone.pill : tone.pill
-                    }`}
+                    className={`ml-auto shrink-0 rounded-full px-2.5 py-1 text-xs font-bold ${tone.pill}`}
                   >
                     {row.tag}
                   </span>

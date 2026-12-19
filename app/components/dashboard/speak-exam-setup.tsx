@@ -211,7 +211,7 @@ export function SpeakExamSetup() {
 
         <div className="space-y-3 pt-1">
           <Link
-            href="/dashboard/speak/exam/run"
+            href={`/dashboard/speak/exam/run?part=${part}`}
             className="inline-flex h-12 w-full items-center justify-center gap-2.5 rounded-xl bg-[#2b5ce6] text-base font-semibold text-white shadow-sm transition hover:bg-[#244FE6]"
           >
             <span className="flex size-6 items-center justify-center rounded-full bg-white text-[#2b5ce6]">

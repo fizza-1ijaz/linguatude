@@ -57,22 +57,29 @@ export function SiteFooter() {
       <div className="mx-auto max-w-7xl px-4 pt-12 pb-6 sm:px-6 lg:px-8 lg:pt-14">
         {/* Level 1: Brand · Sitemap · Social · App */}
         <div className="flex flex-col gap-8 lg:flex-row lg:items-stretch lg:gap-0">
-          <div className="min-w-0 text-center lg:w-[13.5rem] lg:shrink-0 lg:pr-4 lg:text-left xl:w-[14.5rem] xl:pr-5">
-            <Link href="/" className="inline-flex items-center gap-2">
-              <span className="relative size-8 overflow-hidden rounded-lg">
+          <div className="flex min-w-0 items-stretch gap-3 text-left lg:block lg:w-[13.5rem] lg:shrink-0 lg:gap-0 lg:pr-4 xl:w-[14.5rem] xl:pr-5">
+            <Link
+              href="/"
+              className="flex shrink-0 flex-col items-center justify-center gap-1.5 lg:inline-flex lg:flex-row lg:items-center lg:gap-2"
+            >
+              <span className="relative size-16 overflow-hidden rounded-2xl lg:size-8 lg:rounded-lg">
                 <Image
                   src="/linguatude.webp"
                   alt=""
-                  width={32}
-                  height={32}
+                  width={64}
+                  height={64}
                   className="size-full object-cover"
                 />
               </span>
-              <span className="text-lg font-bold tracking-tight text-white">
+              <span className="text-base font-bold tracking-tight text-white lg:text-lg">
                 Linguatude
               </span>
             </Link>
-            <p className="mt-3 text-xs leading-relaxed text-[#94A3B8]">
+            <span
+              className="w-px shrink-0 self-stretch bg-[#334155] lg:hidden"
+              aria-hidden
+            />
+            <p className="flex min-w-0 flex-1 items-center text-[0.8125rem] leading-5 text-[#94A3B8] lg:mt-3 lg:block lg:text-xs lg:leading-relaxed">
               AI-powered English test prep for PTE Academic and IELTS.
               Cambridge and TOEFL coming soon.
             </p>

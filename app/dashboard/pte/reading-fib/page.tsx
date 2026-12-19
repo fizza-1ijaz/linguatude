@@ -1,12 +1,19 @@
 ﻿import type { Metadata } from "next";
-import { PteReadingFib } from "@/app/components/dashboard/pte-reading-fib";
+import { LivePracticeScreen } from "@/app/components/dashboard/live-practice-screen";
 
 export const metadata: Metadata = {
   title: "Reading Fill in the Blanks | Linguatude",
-  description: "PTE Reading Fill in the Blanks practice.",
+  description: "Practice Reading Fill in the Blanks with real questions and server marking.",
   robots: { index: false, follow: false },
 };
 
 export default function Page() {
-  return <PteReadingFib />;
+  return (
+    <LivePracticeScreen
+      type="reading_fill_blanks"
+      title="Reading Fill in the Blanks"
+      examId="pte"
+      backHref="/dashboard/pte"
+    />
+  );
 }

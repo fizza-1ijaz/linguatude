@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { DashboardShell } from "@/app/components/dashboard/dashboard-shell";
 import {
   BackToProgress,
@@ -8,6 +8,9 @@ import {
   ProgressPageHeader,
   PteBadge,
 } from "@/app/components/dashboard/progress-shared";
+import { useDashboardExam } from "@/app/components/dashboard/use-dashboard-exam";
+import { getAggregates, type LearnerAggregates } from "@/lib/aggregates";
+import { toDashboardExamId } from "@/lib/exam-ids";
 
 const WEEK_LABELS = [
   "11 weeks ago",
@@ -28,16 +31,6 @@ const DAY_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
 
 type Cell = "done" | "missed" | "today" | "future";
 
-const HEATMAP: Cell[][] = [
-  ["missed", "done", "done", "missed", "done", "done", "missed", "done", "done", "done", "done", "today"],
-  ["done", "missed", "done", "done", "missed", "done", "done", "done", "missed", "done", "done", "future"],
-  ["done", "done", "missed", "done", "done", "missed", "done", "done", "done", "missed", "done", "future"],
-  ["missed", "done", "done", "done", "done", "done", "missed", "done", "done", "done", "missed", "future"],
-  ["done", "done", "done", "missed", "done", "done", "done", "missed", "done", "done", "done", "future"],
-  ["done", "missed", "done", "done", "done", "done", "done", "done", "missed", "done", "done", "future"],
-  ["missed", "done", "done", "done", "missed", "done", "done", "done", "done", "missed", "done", "future"],
-];
-
 const cellClass: Record<Cell, string> = {
   done: "bg-[#2b5ce6]",
   missed: "bg-[#CBD5E1]",
@@ -45,7 +38,50 @@ const cellClass: Record<Cell, string> = {
   future: "bg-[#DBEAFE]/70",
 };
 
+function ymd(date: Date): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function buildHeatmap(activity: Record<string, number>): Cell[][] {
+  const today = new Date();
+  const start = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  const mondayOffset = (start.getDay() + 6) % 7;
+  const monday = new Date(start);
+  monday.setDate(start.getDate() - mondayOffset);
+  const first = new Date(monday);
+  first.setDate(monday.getDate() - 7 * 11);
+  return Array.from({ length: 7 }, (_, dow) =>
+    Array.from({ length: 12 }, (_, week) => {
+      const date = new Date(first);
+      date.setDate(first.getDate() + week * 7 + dow);
+      if (ymd(date) === ymd(start)) return "today";
+      if (date > start) return "future";
+      return (activity[ymd(date)] ?? 0) > 0 ? "done" : "missed";
+    }),
+  );
+}
+
 export function ProgressStreakCalendar() {
+  const exam = useDashboardExam();
+  const examId = toDashboardExamId(exam);
+  const [agg, setAgg] = useState<LearnerAggregates | null>(null);
+
+  useEffect(() => {
+    void getAggregates(examId).then(setAgg).catch(() => setAgg(null));
+  }, [examId]);
+
+  const heatmap = useMemo(() => buildHeatmap(agg?.activity ?? {}), [agg]);
+  const streak = agg?.streak?.current;
+  const longest = agg?.streak?.longest;
+  const activeDays = Object.values(agg?.activity ?? {}).filter((n) => n > 0).length;
+  const items = Object.values(agg?.typeMastery ?? {}).reduce(
+    (sum, row) => sum + (row.attempts ?? 0),
+    0,
+  );
+
   return (
     <DashboardShell
       title="Streak & Calendar"
@@ -71,10 +107,14 @@ export function ProgressStreakCalendar() {
             iconBg="bg-[#F3E8FF]"
             iconColor="text-[#7C3AED]"
             Icon={FlameIcon}
-            value="15 days"
+            value={typeof streak === "number" ? `${streak} days` : "Not enough data"}
             valueColor="text-[#141B2B]"
-            label="current streak — longest yet"
-            tag="Longest yet"
+            label={
+              typeof longest === "number"
+                ? `current streak — longest ${longest}`
+                : "current streak"
+            }
+            tag={typeof longest === "number" && streak === longest ? "Longest yet" : "Live"}
             tagClass="bg-[#F3E8FF] text-[#7C3AED]"
           />
           <MetricCard
@@ -83,26 +123,25 @@ export function ProgressStreakCalendar() {
             Icon={CalIcon}
             value={
               <>
-                <span className="text-[#16A34A]">19</span>
-                <span className="text-[#94A3B8]">/23</span>
+                <span className="text-[#16A34A]">{activeDays}</span>
               </>
             }
             label="active days"
-            detail="Meaningful activity on 19 of 23 scheduled study days"
+            detail="Days with recorded practice activity"
           />
           <MetricCard
             iconBg="bg-[#DBEAFE]"
             iconColor="text-[#2563EB]"
             Icon={ClockIcon}
-            value={<span className="text-[#2563EB]">11h 40m</span>}
-            label="study time"
-            detail="Total time spent on meaningful learning"
+            value={<span className="text-[#2563EB]">{items}</span>}
+            label="scored items"
+            detail="Practice items counted in your progress"
           />
           <MetricCard
             iconBg="bg-[#FFEDD5]"
             iconColor="text-[#EA580C]"
             Icon={ListIcon}
-            value={<span className="text-[#EA580C]">148</span>}
+            value={<span className="text-[#EA580C]">{items}</span>}
             label="items"
             detail="Completed practice items"
           />
@@ -136,7 +175,7 @@ export function ProgressStreakCalendar() {
                   <span className="flex items-center text-[0.6875rem] font-medium text-[#64748B]">
                     {day}
                   </span>
-                  {HEATMAP[di].map((cell, wi) => (
+                  {heatmap[di].map((cell, wi) => (
                     <span
                       key={`${day}-${wi}`}
                       className={`aspect-square w-full max-w-[1.75rem] justify-self-center rounded-sm ${cellClass[cell]}`}

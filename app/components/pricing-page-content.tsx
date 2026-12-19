@@ -2,10 +2,13 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useState } from "react";
 import { Reveal, Stagger, StaggerItem } from "@/app/components/marketing-motion";
+import { useAuth } from "@/app/components/auth-provider";
 import { getPricingPlans, type PricingExamId } from "@/lib/content";
+import { startStripeCheckout } from "@/lib/functions-billing";
 
 type Plan = ReturnType<typeof getPricingPlans>["exams"]["pte"]["plans"][number];
 
@@ -23,8 +26,41 @@ export function PricingPageContent() {
   const data = getPricingPlans();
   const examIds = Object.keys(data.exams) as PricingExamId[];
   const [examId, setExamId] = useState<PricingExamId>("pte");
+  const [checkoutError, setCheckoutError] = useState<string | null>(null);
+  const [checkoutBusy, setCheckoutBusy] = useState<string | null>(null);
   const exam = data.exams[examId];
   const reduce = useReducedMotion();
+  const { user, loading } = useAuth();
+  const router = useRouter();
+
+  async function onPlanCta(planId: string) {
+    setCheckoutError(null);
+    if (planId === "free") {
+      router.push(user ? "/dashboard" : "/signup");
+      return;
+    }
+    if (!user) {
+      router.push("/login");
+      return;
+    }
+    if (planId === "trial") {
+      router.push("/dashboard/premium");
+      return;
+    }
+    const plan = planId === "yearly" ? "yearly" : "monthly";
+    setCheckoutBusy(planId);
+    try {
+      await startStripeCheckout({
+        plan,
+        trial: planId === "trial",
+        successPath: "/dashboard/premium/welcome?checkout=success",
+        cancelPath: "/pricing?checkout=cancelled",
+      });
+    } catch (err) {
+      setCheckoutError(err instanceof Error ? err.message : "Could not start checkout.");
+      setCheckoutBusy(null);
+    }
+  }
 
   return (
     <>
@@ -120,6 +156,12 @@ export function PricingPageContent() {
             </div>
           </div>
 
+          {checkoutError ? (
+            <p className="mt-4 rounded-xl bg-[#FEF2F2] px-4 py-3 text-sm text-[#B91C1C]">
+              {checkoutError}
+            </p>
+          ) : null}
+
           <AnimatePresence mode="wait">
           <Stagger
             key={examId}
@@ -200,16 +242,31 @@ export function PricingPageContent() {
                         ))}
                       </ul>
 
-                      <Link
-                        href="/contact"
-                        className={`mt-6 inline-flex w-full items-center justify-center rounded-xl px-5 py-3 text-base font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2D5BFF]/60 ${
-                          plan.ctaVariant === "primary"
-                            ? "bg-[#2D5BFF] text-white hover:bg-[#244FE6]"
-                            : "border border-[#2D5BFF] bg-white text-[#2D5BFF] hover:bg-[#f8faff]"
-                        }`}
-                      >
-                        {plan.cta}
-                      </Link>
+                      {plan.id === "free" ? (
+                        <Link
+                          href={user ? "/dashboard" : "/signup"}
+                          className={`mt-6 inline-flex w-full items-center justify-center rounded-xl px-5 py-3 text-base font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2D5BFF]/60 ${
+                            plan.ctaVariant === "primary"
+                              ? "bg-[#2D5BFF] text-white hover:bg-[#244FE6]"
+                              : "border border-[#2D5BFF] bg-white text-[#2D5BFF] hover:bg-[#f8faff]"
+                          }`}
+                        >
+                          {plan.cta}
+                        </Link>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={loading || checkoutBusy != null}
+                          onClick={() => void onPlanCta(plan.id)}
+                          className={`mt-6 inline-flex w-full items-center justify-center rounded-xl px-5 py-3 text-base font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2D5BFF]/60 disabled:cursor-not-allowed disabled:opacity-60 ${
+                            plan.ctaVariant === "primary"
+                              ? "bg-[#2D5BFF] text-white hover:bg-[#244FE6]"
+                              : "border border-[#2D5BFF] bg-white text-[#2D5BFF] hover:bg-[#f8faff]"
+                          }`}
+                        >
+                          {checkoutBusy === plan.id ? "Redirecting…" : plan.cta}
+                        </button>
+                      )}
 
                       {"note" in plan && plan.note ? (
                         <p className="mt-3 text-center text-xs leading-4 text-[#777589]">

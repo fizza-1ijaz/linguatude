@@ -1,12 +1,11 @@
 import type { Metadata } from "next";
-import { MockReading } from "@/app/components/dashboard/mock-reading";
+import { MockLiveRunner } from "@/app/components/dashboard/mock-live-runner";
 
 export const metadata: Metadata = {
-  title: "Mock Reading | Linguatude",
-  description: "Reading section of the full mock test.",
+  title: "Mock test | Linguatude",
   robots: { index: false, follow: false },
 };
 
 export default function MockReadingPage() {
-  return <MockReading />;
+  return <MockLiveRunner />;
 }

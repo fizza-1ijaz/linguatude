@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
-import { LessonListening } from "@/app/components/dashboard/lesson-listening";
+import { IeltsPracticeHub } from "@/app/components/dashboard/ielts-practice-hub";
 
 export const metadata: Metadata = {
-  title: "Listening Practice | Linguatude",
-  description: "Listening practice with timed audio and questions.",
+  title: "Listening practice | Linguatude",
+  description: "Listening question types with real audio and server marking.",
   robots: { index: false, follow: false },
 };
 
 export default function ListeningLessonPage() {
-  return <LessonListening />;
+  return <IeltsPracticeHub skill="Listening" />;
 }

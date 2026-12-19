@@ -8,6 +8,7 @@ import {
   BackToAccount,
 } from "@/app/components/dashboard/account-shared";
 import { useDashboardExam } from "@/app/components/dashboard/use-dashboard-exam";
+import { openStripePortal } from "@/lib/functions-billing";
 import {
   ensureEntitlement,
   entitlementLabel,
@@ -65,6 +66,8 @@ function ManageView() {
   const exam = useDashboardExam();
   const examId = toExamId(exam === "pte" ? "pte" : "academic") ?? "ielts_ac";
   const [ent, setEnt] = useState<EntitlementDoc | null>(null);
+  const [portalError, setPortalError] = useState<string | null>(null);
+  const [portalBusy, setPortalBusy] = useState(false);
 
   useEffect(() => {
     void ensureEntitlement(examId);
@@ -76,6 +79,17 @@ function ManageView() {
   const aiLeft = remainingAi(ent);
   const mocksLeft = remainingMocks(ent);
   const examName = exam === "pte" ? "PTE" : "IELTS";
+
+  async function manageBilling() {
+    setPortalError(null);
+    setPortalBusy(true);
+    try {
+      await openStripePortal();
+    } catch (err) {
+      setPortalError(err instanceof Error ? err.message : "Could not open billing.");
+      setPortalBusy(false);
+    }
+  }
 
   return (
     <>
@@ -114,6 +128,8 @@ function ManageView() {
           Icon={SwapIcon}
           title="Change plan"
           description="Upgrade, downgrade or change your subscription plan."
+          onClick={() => void manageBilling()}
+          disabled={portalBusy}
         />
         <ActionRow
           iconBg="bg-[#DBEAFE]"
@@ -121,6 +137,8 @@ function ManageView() {
           Icon={CardIcon}
           title="Payment method"
           description="Update your payment method and billing details."
+          onClick={() => void manageBilling()}
+          disabled={portalBusy}
         />
         <ActionRow
           iconBg="bg-[#DBEAFE]"
@@ -128,6 +146,8 @@ function ManageView() {
           Icon={InvoiceIcon}
           title="Billing history"
           description="View your past invoices and payments."
+          onClick={() => void manageBilling()}
+          disabled={portalBusy}
         />
         <ActionRow
           iconBg="bg-[#FEE2E2]"
@@ -137,8 +157,15 @@ function ManageView() {
           description="Cancel your subscription. You'll retain access until the end of your billing period."
           danger
           last
+          onClick={() => void manageBilling()}
+          disabled={portalBusy}
         />
       </section>
+      {portalError ? (
+        <p className="rounded-xl bg-[#FEF2F2] px-4 py-3 text-sm text-[#B91C1C]">
+          {portalError}
+        </p>
+      ) : null}
 
       <SecureBilling />
     </>
@@ -571,6 +598,8 @@ function ActionRow({
   description,
   danger,
   last,
+  onClick,
+  disabled,
 }: {
   iconBg: string;
   iconColor: string;
@@ -579,11 +608,15 @@ function ActionRow({
   description: string;
   danger?: boolean;
   last?: boolean;
+  onClick?: () => void;
+  disabled?: boolean;
 }) {
   return (
     <button
       type="button"
-      className={`flex w-full items-center gap-3 px-4 py-4 text-left transition hover:bg-[#F8FAFC] sm:px-5 ${
+      onClick={onClick}
+      disabled={disabled}
+      className={`flex w-full items-center gap-3 px-4 py-4 text-left transition hover:bg-[#F8FAFC] disabled:cursor-not-allowed disabled:opacity-60 sm:px-5 ${
         last ? "" : "border-b border-[#E2E8F0]"
       }`}
     >

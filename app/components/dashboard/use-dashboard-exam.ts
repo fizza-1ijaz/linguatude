@@ -24,6 +24,18 @@ export function useDashboardExam(): DashboardExam {
       setExam(readDashboardExam());
     }
     sync();
+    void import("@/lib/user-profile").then(async ({ getUserProfile }) => {
+      const profile = await getUserProfile();
+      const active = profile?.activeExam;
+      const next = active === "pte" ? "pte" : active === "ielts_ac" ? "ielts" : null;
+      if (!next) return;
+      try {
+        window.localStorage.setItem(EXAM_STORAGE_KEY, next);
+      } catch {
+        /* ignore */
+      }
+      setExam(next);
+    });
     function onStorage(e: StorageEvent) {
       if (e.key === EXAM_STORAGE_KEY || e.key == null) sync();
     }

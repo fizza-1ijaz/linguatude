@@ -88,13 +88,21 @@ export function displayEstimate(
   return est.low;
 }
 
+function formatEstimateNumber(n: number, digits = 1): string {
+  return Number.isInteger(n) ? String(n) : n.toFixed(digits);
+}
+
+/** Mobile rule: a range until 10 items agree, otherwise one number. */
 export function estimateLabel(
   est: SkillEstimate | null | undefined,
   digits = 1,
 ): string {
-  const n = displayEstimate(est);
-  if (n == null) return "Not enough data";
-  return Number.isInteger(n) ? String(n) : n.toFixed(digits);
+  if (!est) return "Not enough data";
+  const thin = (est.itemsBasis ?? 0) < 10 || est.low !== est.high;
+  if (thin) {
+    return `${formatEstimateNumber(est.low, digits)}–${formatEstimateNumber(est.high, digits)}`;
+  }
+  return formatEstimateNumber(est.low, digits);
 }
 
 export async function getAggregates(

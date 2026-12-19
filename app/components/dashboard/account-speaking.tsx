@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { DashboardShell } from "@/app/components/dashboard/dashboard-shell";
 import {
   AccountHeaderRight,
@@ -36,6 +36,23 @@ const CUTOFFS = [2, 3, 4, 5] as const;
 export function AccountSpeaking() {
   const [mode, setMode] = useState<(typeof MODES)[number]["id"]>("recommended");
   const [cutoff, setCutoff] = useState<(typeof CUTOFFS)[number]>(3);
+  const [saved, setSaved] = useState(false);
+
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem("linguatude_speaking_prefs");
+      if (!raw) return;
+      const parsed = JSON.parse(raw) as { mode?: string; cutoff?: number };
+      if (parsed.mode === "recommended" || parsed.mode === "balanced" || parsed.mode === "everything") {
+        setMode(parsed.mode);
+      }
+      if (parsed.cutoff === 2 || parsed.cutoff === 3 || parsed.cutoff === 4 || parsed.cutoff === 5) {
+        setCutoff(parsed.cutoff);
+      }
+    } catch {
+      /* ignore */
+    }
+  }, []);
 
   return (
     <DashboardShell
@@ -172,9 +189,20 @@ export function AccountSpeaking() {
 
         <button
           type="button"
+          onClick={() => {
+            try {
+              window.localStorage.setItem(
+                "linguatude_speaking_prefs",
+                JSON.stringify({ mode, cutoff }),
+              );
+              setSaved(true);
+            } catch {
+              setSaved(false);
+            }
+          }}
           className="inline-flex h-12 w-full items-center justify-center rounded-xl bg-[#2b5ce6] text-sm font-bold text-white transition hover:bg-[#244FE6]"
         >
-          Save Changes
+          {saved ? "Saved" : "Save Changes"}
         </button>
       </div>
     </DashboardShell>

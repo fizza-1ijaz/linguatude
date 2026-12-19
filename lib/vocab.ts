@@ -109,18 +109,20 @@ export async function reviewVocabCard(
   if (!card) throw new Error("Card not found.");
 
   let { ease, intervalDays, reps, lapses } = card;
-  if (quality === 1) {
+  const q = quality;
+  if (q < 3) {
     lapses += 1;
     reps = 0;
-    intervalDays = 0;
-    ease = Math.max(1.3, ease - 0.2);
+    intervalDays = 1;
   } else {
     reps += 1;
     if (reps === 1) intervalDays = 1;
-    else if (reps === 2) intervalDays = 3;
+    else if (reps === 2) intervalDays = 6;
     else intervalDays = Math.max(1, Math.round(intervalDays * ease));
-    ease = Math.min(3.0, ease + 0.05);
   }
+  ease = ease + (0.1 - (5 - q) * (0.08 + (5 - q) * 0.02));
+  if (ease < 1.3) ease = 1.3;
+  ease = Number(ease.toFixed(4));
 
   const dueAt = new Date();
   dueAt.setDate(dueAt.getDate() + intervalDays);

@@ -1,12 +1,19 @@
 ﻿import type { Metadata } from "next";
-import { PteReorderParagraphs } from "@/app/components/dashboard/pte-reorder-paragraphs";
+import { LivePracticeScreen } from "@/app/components/dashboard/live-practice-screen";
 
 export const metadata: Metadata = {
   title: "Re-order Paragraphs | Linguatude",
-  description: "PTE Re-order Paragraphs practice.",
+  description: "Practice Re-order Paragraphs with real questions and server marking.",
   robots: { index: false, follow: false },
 };
 
 export default function Page() {
-  return <PteReorderParagraphs />;
+  return (
+    <LivePracticeScreen
+      type="reorder_paragraphs"
+      title="Re-order Paragraphs"
+      examId="pte"
+      backHref="/dashboard/pte"
+    />
+  );
 }

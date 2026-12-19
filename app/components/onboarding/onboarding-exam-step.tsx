@@ -72,7 +72,7 @@ export function OnboardingExamStep() {
     void import("@/lib/onboarding-answers").then(({ examChosen }) => {
       examChosen(exam);
     });
-    router.push(ONBOARDING_ROUTES.routine);
+    router.push(ONBOARDING_ROUTES.purpose);
   }
 
   return (

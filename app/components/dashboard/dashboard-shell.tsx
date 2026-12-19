@@ -128,13 +128,27 @@ export function DashboardShell({
       return;
     }
     setExamOpen(false);
-    try {
-      window.localStorage.setItem(EXAM_STORAGE_KEY, next);
-    } catch {
-      /* ignore */
-    }
-    // Reload so the current tab re-renders IELTS/PTE copy, scores, and practice links.
-    window.location.reload();
+    void (async () => {
+      const examId = next === "pte" ? "pte" : "ielts_ac";
+      try {
+        const { readWorkspace } = await import("@/lib/onboarding-answers");
+        const workspace = await readWorkspace(examId);
+        if (workspace?.onboardingComplete !== true) {
+          window.location.assign("/dashboard/switch-exam/setup");
+          return;
+        }
+        const { switchActiveExam } = await import("@/lib/onboarding-answers");
+        await switchActiveExam(next === "pte" ? "pte" : "academic");
+      } catch {
+        /* still switch locally */
+      }
+      try {
+        window.localStorage.setItem(EXAM_STORAGE_KEY, next);
+      } catch {
+        /* ignore */
+      }
+      window.location.reload();
+    })();
   }
 
   const sidebarProps = {

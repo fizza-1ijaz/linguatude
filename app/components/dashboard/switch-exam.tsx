@@ -35,8 +35,24 @@ export function SwitchExam() {
     currentExam === "ielts" ? "IELTS" : "PTE Academic";
 
   function confirmSwitch() {
-    // First visit to the other exam → exam-specific setup (previous/target/date/diagnostic)
-    router.push("/dashboard/switch-exam/setup");
+    void (async () => {
+      const examId = selected === "pte" ? "pte" : "ielts_ac";
+      try {
+        const { readWorkspace, switchActiveExam } = await import(
+          "@/lib/onboarding-answers"
+        );
+        const workspace = await readWorkspace(examId);
+        if (workspace?.onboardingComplete === true) {
+          await switchActiveExam(selected === "pte" ? "pte" : "academic");
+          window.localStorage.setItem(EXAM_STORAGE_KEY, selected);
+          router.push("/dashboard");
+          return;
+        }
+      } catch {
+        /* fall through to setup */
+      }
+      router.push("/dashboard/switch-exam/setup");
+    })();
   }
 
   return (

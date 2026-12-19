@@ -1,7 +1,10 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect, useState } from "react";
+import { collection, getDocs, query, where } from "firebase/firestore";
 import { DashboardShell } from "@/app/components/dashboard/dashboard-shell";
+import { auth, db } from "@/lib/firebase";
 import {
   BackToProgress,
   InfoBanner,
@@ -9,44 +12,73 @@ import {
   ProgressPageHeader,
   PteBadge,
 } from "@/app/components/dashboard/progress-shared";
+import { useDashboardExam } from "@/app/components/dashboard/use-dashboard-exam";
+import { toDashboardExamId } from "@/lib/exam-ids";
 
-const POINTS = [
-  { date: "1 Jul", score: 52, kind: "drill" as const },
-  { date: "6 Jul", score: 55, kind: "mock" as const },
-  { date: "11 Jul", score: 58, kind: "drill" as const },
-  { date: "16 Jul", score: 60, kind: "drill" as const },
-  { date: "21 Jul", score: 62, kind: "drill" as const },
-  { date: "23 Jul", score: 64, kind: "mock" as const },
-];
-
-const Y_TICKS = [90, 75, 60, 45, 30, 10] as const;
-
-const RECENT = [
-  {
-    name: "Mock 2",
-    badge: "Full Length",
-    type: "Mock",
-    typeColor: "text-[#7C3AED]",
-    date: "23 Jul",
-    score: 64,
-    kind: "mock" as const,
-  },
-  {
-    name: "Speaking - Repeat Sentence Drill",
-    badge: null,
-    type: "Drill",
-    typeColor: "text-[#2563EB]",
-    date: "21 Jul",
-    score: 62,
-    kind: "drill" as const,
-  },
-] as const;
+type HistoryPoint = { date: string; score: number; kind: "drill" | "mock" };
 
 export function ProgressScoreHistory() {
+  const exam = useDashboardExam();
+  const examId = toDashboardExamId(exam);
   const chartH = 180;
-  const min = 10;
-  const max = 90;
+  const min = exam === "pte" ? 10 : 0;
+  const max = exam === "pte" ? 90 : 9;
+  const Y_TICKS = exam === "pte" ? [90, 75, 60, 45, 30, 10] : [9, 7, 5, 3, 1, 0];
   const y = (score: number) => chartH - ((score - min) / (max - min)) * chartH;
+  const [POINTS, setPoints] = useState<HistoryPoint[]>([]);
+  const [RECENT, setRecent] = useState<
+    Array<{
+      name: string;
+      badge: string | null;
+      type: string;
+      typeColor: string;
+      date: string;
+      score: number;
+      kind: "drill" | "mock";
+    }>
+  >([]);
+
+  useEffect(() => {
+    const uid = auth.currentUser?.uid;
+    if (!uid) return;
+    void getDocs(query(collection(db, "attempts"), where("uid", "==", uid))).then(
+      (snap) => {
+        const rows = snap.docs
+          .map((docSnap) => {
+            const data = docSnap.data();
+            if (data.examId !== examId) return null;
+            const scores = (data.scores ?? {}) as Record<string, unknown>;
+            const score =
+              typeof scores.overall === "number"
+                ? scores.overall
+                : typeof scores.score === "number"
+                  ? scores.score
+                  : null;
+            const created = data.createdAt;
+            const at =
+              created && typeof created.toDate === "function"
+                ? created.toDate()
+                : null;
+            if (score == null || !at) return null;
+            const mock = data.mode === "mock";
+            return {
+              name: String(data.itemId ?? "Attempt"),
+              badge: mock ? "Mock" : null,
+              type: mock ? "Mock" : "Practice",
+              typeColor: mock ? "text-[#7C3AED]" : "text-[#2563EB]",
+              date: at.toLocaleDateString(undefined, { day: "numeric", month: "short" }),
+              score,
+              kind: mock ? ("mock" as const) : ("drill" as const),
+              at: at.getTime(),
+            };
+          })
+          .filter((row): row is NonNullable<typeof row> => row != null)
+          .sort((a, b) => a.at - b.at);
+        setPoints(rows.slice(-8).map((row) => ({ date: row.date, score: row.score, kind: row.kind })));
+        setRecent(rows.slice(-6).reverse());
+      },
+    );
+  }, [examId]);
 
   return (
     <DashboardShell
@@ -105,7 +137,7 @@ export function ProgressScoreHistory() {
                     />
                   ))}
                   <svg
-                    viewBox={`0 0 ${POINTS.length * 80} ${chartH}`}
+                    viewBox={`0 0 ${Math.max(POINTS.length, 1) * 80} ${chartH}`}
                     className="absolute inset-0 size-full"
                     preserveAspectRatio="none"
                     aria-hidden
@@ -118,7 +150,7 @@ export function ProgressScoreHistory() {
                     />
                   </svg>
                   {POINTS.map((p, i) => {
-                    const left = `${((i + 0.5) / POINTS.length) * 100}%`;
+                    const left = `${((i + 0.5) / Math.max(POINTS.length, 1)) * 100}%`;
                     const top = y(p.score);
                     return (
                       <div

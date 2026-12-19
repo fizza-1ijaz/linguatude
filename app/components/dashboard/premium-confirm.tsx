@@ -4,11 +4,30 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useState, type ReactNode } from "react";
 import { DashboardShell } from "@/app/components/dashboard/dashboard-shell";
+import { startStripeCheckout } from "@/lib/functions-billing";
 
 function PremiumConfirmInner() {
   const params = useSearchParams();
   const plan = params.get("plan") === "monthly" ? "monthly" : "annual";
   const [showCloseTip, setShowCloseTip] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function confirmCheckout() {
+    setBusy(true);
+    setError(null);
+    try {
+      await startStripeCheckout({
+        plan: plan === "annual" ? "yearly" : "monthly",
+        trial: true,
+        successPath: "/dashboard/premium/welcome?checkout=success",
+        cancelPath: `/dashboard/premium/confirm?plan=${plan}`,
+      });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not start checkout.");
+      setBusy(false);
+    }
+  }
 
   const price = plan === "annual" ? "$24.99" : "$3.99";
   const period = plan === "annual" ? "/year" : "/month";
@@ -109,13 +128,21 @@ function PremiumConfirmInner() {
           </div>
         </div>
 
-        <Link
-          href="/dashboard/premium/welcome"
-          className="mt-6 inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#2b5ce6] text-sm font-bold text-white transition hover:bg-[#244FE6]"
+        {error ? (
+          <p className="mt-4 w-full rounded-xl bg-[#FEF2F2] px-4 py-3 text-sm text-[#B91C1C]">
+            {error}
+          </p>
+        ) : null}
+
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => void confirmCheckout()}
+          className="mt-6 inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#2b5ce6] text-sm font-bold text-white transition hover:bg-[#244FE6] disabled:cursor-not-allowed disabled:opacity-60"
         >
           <LockTiny />
-          Confirm &amp; Add Payment Method
-        </Link>
+          {busy ? "Redirecting to Stripe…" : "Confirm & Add Payment Method"}
+        </button>
 
         <Link
           href="/dashboard/premium"

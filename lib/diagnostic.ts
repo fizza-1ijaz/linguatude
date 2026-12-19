@@ -318,6 +318,9 @@ export type ListeningQuestion = {
   text: string;
   options: string[];
   optionIds: string[];
+  kind: "single" | "multiple" | "gap";
+  pick: number;
+  maxWords: number;
 };
 
 export function listeningQuestionsFromItem(
@@ -328,16 +331,32 @@ export function listeningQuestionsFromItem(
   const out: ListeningQuestion[] = [];
   for (const q of questions) {
     if (typeof q !== "object" || q === null) return null;
+    const kindRaw = (q as { kind?: unknown }).kind;
+    const kind =
+      kindRaw === "multiple" || kindRaw === "gap" ? kindRaw : "single";
     const optionsRaw = (q as { options?: unknown }).options;
-    if (!Array.isArray(optionsRaw)) return null;
-    const options = optionsRaw.filter(
-      (o): o is Record<string, unknown> => typeof o === "object" && o !== null,
-    );
+    const options = Array.isArray(optionsRaw)
+      ? optionsRaw.filter(
+          (o): o is Record<string, unknown> => typeof o === "object" && o !== null,
+        )
+      : [];
+    if (kind !== "gap" && options.length === 0) return null;
     out.push({
       id: String((q as { id?: unknown }).id ?? ""),
       text: String((q as { text?: unknown }).text ?? ""),
       options: options.map((o) => String(o.text ?? "")),
       optionIds: options.map((o) => String(o.id ?? "")),
+      kind,
+      pick:
+        kind === "multiple"
+          ? typeof (q as { pick?: unknown }).pick === "number"
+            ? (q as { pick: number }).pick
+            : 2
+          : 1,
+      maxWords:
+        typeof (q as { maxWords?: unknown }).maxWords === "number"
+          ? (q as { maxWords: number }).maxWords
+          : 3,
     });
   }
   return out.length ? out : null;

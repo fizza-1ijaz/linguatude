@@ -47,7 +47,39 @@ export function ScoringConcernForm() {
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!attempt || !details.trim()) return;
-    router.push("/dashboard/account/scoring-concern/submitted");
+    void (async () => {
+      try {
+        const { auth, db } = await import("@/lib/firebase");
+        const uid = auth.currentUser?.uid;
+        if (!uid) return;
+        const { addDoc, collection, serverTimestamp } = await import(
+          "firebase/firestore"
+        );
+        const typeMap = {
+          overall: "overall_score",
+          speaking: "speaking_feedback",
+          writing: "writing_feedback",
+          other: "other",
+        } as const;
+        const exam =
+          window.localStorage.getItem("linguatude_dashboard_exam") === "pte"
+            ? "pte"
+            : "ielts_ac";
+        await addDoc(collection(db, "reviewTickets"), {
+          uid,
+          examId: exam,
+          attemptId: attempt,
+          attemptLabel: attempt,
+          type: typeMap[concernType],
+          details: details.trim().slice(0, 2000),
+          status: "open",
+          createdAt: serverTimestamp(),
+        });
+        router.push("/dashboard/account/scoring-concern/submitted");
+      } catch (err) {
+        console.warn("scoring concern:", err);
+      }
+    })();
   }
 
   return (

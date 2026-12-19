@@ -67,7 +67,10 @@ export async function loadPracticeItems(input: {
           : typeof (raw as { itemId?: unknown }).itemId === "string"
             ? String((raw as { itemId: string }).itemId)
             : `item_${i}`;
-      return parseExamItem(id, raw);
+      const parsed = parseExamItem(id, raw);
+      if (!parsed.type) parsed.type = input.type;
+      if (!parsed.examId) parsed.examId = input.examId;
+      return parsed;
     });
     if (mapped.length) return mapped;
   } catch (err) {

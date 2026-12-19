@@ -1,0 +1,152 @@
+{
+  "_note": "Help & Support articles. The same file is copied to functions/lib/help-articles.json for Ayra (a test checks both copies match). Keep every statement true to how the app works.",
+  "articles": [
+    {
+      "id": "microphone",
+      "title": "Microphone issues",
+      "icon": "icon_mic.png",
+      "topic": true,
+      "keywords": ["microphone", "mic", "audio", "sound", "record", "recording", "speaking"],
+      "body": [
+        "Linguatude needs the microphone to record your speaking answers. It asks for permission the first time you start a speaking task.",
+        "If you tapped Don't Allow: on iPhone open Settings → Linguatude → turn on Microphone. On Android open Settings → Apps → Linguatude → Permissions → Microphone → Allow.",
+        "Use Account → Speaking preferences → Test microphone to check your device. The test stays on your phone and never creates a score or uses an AI attempt.",
+        "For a clean recording: use a quiet room, hold the phone 20–30 cm from your mouth, and close other apps that use the microphone (calls, voice notes, music recording).",
+        "If an upload fails, tap Retry when you are back online. A recording that could not be scored does not use an AI attempt."
+      ]
+    },
+    {
+      "id": "permissions",
+      "title": "Permission fixes",
+      "icon": "icon_browser.png",
+      "topic": true,
+      "keywords": ["permission", "permissions", "allow", "settings", "notification", "notifications", "browser"],
+      "body": [
+        "Linguatude only asks for two permissions: Microphone (to record speaking answers) and Notifications (optional reminders and mock results).",
+        "Turn them on or off at any time: on iPhone in Settings → Linguatude; on Android in Settings → Apps → Linguatude → Permissions.",
+        "Choose which reminders you get in Account → Notifications: Daily reminder, Streak at risk, Mock results ready and Product news. Quiet hours follow your phone's time zone.",
+        "Account and security emails (for example verification or password reset) are always sent and cannot be turned off."
+      ]
+    },
+    {
+      "id": "scores",
+      "title": "Scores explained",
+      "icon": "icon_doc.png",
+      "topic": true,
+      "keywords": ["scores", "score", "explained", "band", "result", "results", "feedback", "official"],
+      "body": [
+        "Every score in Linguatude is an estimate made by Linguatude from your practice performance. It is not an official PTE or IELTS result.",
+        "PTE Academic results use the PTE score scale (10–90). IELTS results use Band scores (0–9). The two exams are kept separate and never converted into each other.",
+        "Reading and Listening answers are marked automatically against the answer key. Speaking and Writing are scored by AI using the exam's scoring criteria and give feedback on each criterion.",
+        "Your diagnostic result, mock test results, the previous score you entered and your target are kept as separate things. A mock test result does not replace your current estimate.",
+        "If you think a score is wrong, open the result and use Report a scoring concern, or go to Help & Support → Report a scoring concern."
+      ]
+    },
+    {
+      "id": "estimates",
+      "title": "AI estimates and ranges",
+      "icon": "icon_chart.png",
+      "topic": true,
+      "keywords": ["ai", "estimate", "estimates", "range", "10-90", "0-9", "band", "not enough data", "progress", "trend"],
+      "body": [
+        "Linguatude only shows an estimate when it has enough evidence from your own answers. Until then you will see Not enough data — that is not a zero.",
+        "While the evidence is still small, the estimate is shown as a range (for example 58–66) instead of a single number. The range narrows as you answer more questions.",
+        "Estimates do not change after every single question. They update when enough new practice has been scored.",
+        "Pace labels (On track, Behind pace, Ahead of pace) only appear when you have set both a target score and a test date and there is enough evidence."
+      ]
+    },
+    {
+      "id": "billing",
+      "title": "Billing & refunds",
+      "icon": "icon_card.png",
+      "topic": true,
+      "keywords": ["billing", "refund", "refunds", "payment", "invoice", "charge", "charged", "price", "receipt"],
+      "body": [
+        "Subscriptions are bought and billed through the App Store (iPhone) or Google Play (Android). Linguatude never sees or stores your card details.",
+        "Prices are shown in the app from your store in your local currency before you confirm.",
+        "Refunds for store purchases are handled by Apple or Google. On iPhone go to reportaproblem.apple.com. On Android open Google Play → Profile → Payments & subscriptions → Budget & history, choose the order and request a refund.",
+        "Your receipts are in your Apple or Google account purchase history."
+      ]
+    },
+    {
+      "id": "plans",
+      "title": "Plans and cancellations",
+      "icon": "icon_sync.png",
+      "topic": true,
+      "keywords": ["plans", "plan", "cancel", "cancellation", "subscription", "trial", "premium", "free", "restore", "allowance"],
+      "body": [
+        "Plans are per exam: PTE Premium covers PTE only and IELTS Premium covers IELTS only. You can have both.",
+        "Free (per exam): 5 AI-scored Speaking or Writing attempts a month and Quick mock tests. Full mock tests are not included.",
+        "Free trial (per exam, 7 days, once per account): 25 AI-scored attempts and 1 Full mock test in total. You choose Monthly or Yearly first; you are only charged if you do not cancel before the trial ends.",
+        "Premium Monthly or Yearly (per exam): 100 AI-scored attempts and 3 Full mock tests every month. Yearly plans also get these each month. Unused attempts do not roll over.",
+        "To cancel: on iPhone go to Settings → your name → Subscriptions → Linguatude; on Android go to Google Play → Profile → Payments & subscriptions → Subscriptions. Premium stays active until the end of the period you already paid for, then your account moves to Free. Your history is kept.",
+        "Deleting the app does not cancel a subscription. Reinstalled? Use Restore purchase on the paywall."
+      ]
+    },
+    {
+      "id": "ai-attempts",
+      "title": "How AI attempts are counted",
+      "icon": "icon_chart.png",
+      "topic": false,
+      "keywords": ["attempt", "attempts", "credit", "credits", "limit", "allowance", "used", "remaining", "count"],
+      "body": [
+        "One AI attempt is used when a Speaking or Writing answer is scored successfully. Looking at feedback you already have is free.",
+        "If scoring fails for a technical reason, or the recording was silent or too short to score, the attempt is not used.",
+        "Reading and Listening practice, the diagnostic test and mock tests do not use AI attempts. Full mock tests use their own mock allowance.",
+        "Double taps or retries of the same submission are only counted once."
+      ]
+    },
+    {
+      "id": "diagnostic",
+      "title": "The diagnostic test",
+      "icon": "icon_doc.png",
+      "topic": false,
+      "keywords": ["diagnostic", "placement", "level", "test", "retake", "first test"],
+      "body": [
+        "The diagnostic takes about 10 minutes and checks your current level in each skill for the exam you chose.",
+        "Your first diagnostic for each exam is free and does not use AI attempts.",
+        "You can retake it once every 30 days per exam. Earlier diagnostics stay in your history."
+      ]
+    },
+    {
+      "id": "plan-streaks",
+      "title": "Study plan and streaks",
+      "icon": "icon_sync.png",
+      "topic": false,
+      "keywords": ["plan", "study plan", "daily", "minutes", "goal", "streak", "rest day", "study days", "focus", "schedule"],
+      "body": [
+        "You choose 15, 30, 45 or 60 minutes a day (30 is recommended) and which days you study. Change them from your study plan (Home or Progress → Study plan).",
+        "Changes apply from your next study day and never rewrite what you have already done.",
+        "Your streak counts scheduled study days where you did real practice. Planned rest days do not break it. Opening the app without practising does not count.",
+        "By default Linguatude decides what to focus on from your results. You can also choose one skill to focus on."
+      ]
+    },
+    {
+      "id": "mocks",
+      "title": "Mock tests",
+      "icon": "icon_doc.png",
+      "topic": false,
+      "keywords": ["mock", "mock test", "full mock", "quick mock", "exam", "timer", "resume", "interrupted"],
+      "body": [
+        "Quick mock tests are shorter practice exams. Full mock tests follow the real exam's parts and timing and need a free trial or Premium for that exam.",
+        "Mock tests need an internet connection. The timer is kept by our server, so it keeps running if you leave the app.",
+        "If the app closes during a mock, open it again and choose Resume — you continue the same test and no extra mock is used.",
+        "Only one mock test can be in progress on your account at a time."
+      ]
+    },
+    {
+      "id": "account-privacy",
+      "title": "Account, devices and your data",
+      "icon": "icon_doc.png",
+      "topic": false,
+      "keywords": ["account", "device", "devices", "data", "privacy", "delete", "export", "download", "recording", "email", "password", "sign out"],
+      "body": [
+        "You can be signed in on up to 3 devices. Manage them in Account → Device management.",
+        "Voice recordings are kept for up to 90 days and then deleted automatically. Your scores and written feedback stay in your history.",
+        "Download my data (Account → Privacy & data) sends you a download link to a copy of your Linguatude data.",
+        "Delete my account permanently removes your account and data. It does not cancel an App Store or Google Play subscription — cancel that in your store settings first.",
+        "Contact us at support@linguatude.com."
+      ]
+    }
+  ]
+}

@@ -1,12 +1,19 @@
 ﻿import type { Metadata } from "next";
-import { PteSummarizeSpoken } from "@/app/components/dashboard/pte-summarize-spoken";
+import { LivePracticeScreen } from "@/app/components/dashboard/live-practice-screen";
 
 export const metadata: Metadata = {
   title: "Summarize Spoken Text | Linguatude",
-  description: "PTE Summarize Spoken Text practice.",
+  description: "Practice Summarize Spoken Text with real questions and server marking.",
   robots: { index: false, follow: false },
 };
 
 export default function Page() {
-  return <PteSummarizeSpoken />;
+  return (
+    <LivePracticeScreen
+      type="summarize_spoken_text"
+      title="Summarize Spoken Text"
+      examId="pte"
+      backHref="/dashboard/pte"
+    />
+  );
 }
