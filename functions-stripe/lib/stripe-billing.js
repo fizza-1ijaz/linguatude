@@ -38,8 +38,8 @@ function assertReturnUrl(url, fallbackPath) {
   return candidate;
 }
 
-function planFromPriceId(priceId, monthlyId, yearlyId) {
-  if (priceId && yearlyId && priceId === yearlyId) return 'yearly';
+function planFromPriceId(priceId, monthlyId, quarterlyId) {
+  if (priceId && quarterlyId && priceId === quarterlyId) return 'quarterly';
   if (priceId && monthlyId && priceId === monthlyId) return 'monthly';
   return null;
 }
@@ -157,7 +157,7 @@ async function applyStripeSubscription({
   uid,
   subscription,
   monthlyPriceId,
-  yearlyPriceId,
+  quarterlyPriceId,
   eventId,
   now = new Date(),
 }) {
@@ -181,8 +181,8 @@ async function applyStripeSubscription({
 
   const priceId = subscriptionPriceId(subscription);
   const plan =
-    planFromPriceId(priceId, monthlyPriceId, yearlyPriceId) ||
-    (subscription?.metadata?.plan === 'yearly' ? 'yearly' : null) ||
+    planFromPriceId(priceId, monthlyPriceId, quarterlyPriceId) ||
+    (subscription?.metadata?.plan === 'quarterly' ? 'quarterly' : null) ||
     (subscription?.metadata?.plan === 'monthly' ? 'monthly' : null);
 
   const startMs = periodStartMs(subscription);

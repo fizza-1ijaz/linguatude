@@ -10,7 +10,7 @@ import { formatLaunchPrice, formatRegularPrice } from "@/lib/pricing";
 
 function PremiumConfirmInner() {
   const params = useSearchParams();
-  const plan = params.get("plan") === "monthly" ? "monthly" : "annual";
+  const plan = params.get("plan") === "monthly" ? "monthly" : "quarterly";
   const [showCloseTip, setShowCloseTip] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -21,7 +21,7 @@ function PremiumConfirmInner() {
     setError(null);
     try {
       await startStripeCheckout({
-        plan: plan === "annual" ? "yearly" : "monthly",
+        plan,
         trial: true,
         successPath: "/dashboard/premium/welcome?checkout=success",
         cancelPath: `/dashboard/premium/confirm?plan=${plan}`,
@@ -32,14 +32,13 @@ function PremiumConfirmInner() {
     }
   }
 
-  const paidPlan = plan === "annual" ? "yearly" : "monthly";
-  const price = formatLaunchPrice(currency, paidPlan);
-  const regular = formatRegularPrice(currency, paidPlan);
-  const period = plan === "annual" ? "/year" : "/month";
-  const billingLabel = plan === "annual" ? "Annual" : "Monthly";
+  const price = formatLaunchPrice(currency, plan);
+  const regular = formatRegularPrice(currency, plan);
+  const period = plan === "quarterly" ? "/ 3 months" : "/ month";
+  const billingLabel = plan === "quarterly" ? "3 Months" : "Monthly";
   const renewText =
-    plan === "annual"
-      ? `${price} every year until cancelled`
+    plan === "quarterly"
+      ? `${price} every 3 months until cancelled`
       : `${price} every month until cancelled`;
   const firstCharge = new Date();
   firstCharge.setDate(firstCharge.getDate() + 7);

@@ -25,13 +25,13 @@ setGlobalOptions({region: 'us-central1'});
 const stripeSecretKey = defineSecret('STRIPE_SECRET_KEY');
 const stripeWebhookSecret = defineSecret('STRIPE_WEBHOOK_SECRET');
 const stripePriceMonthly = defineSecret('STRIPE_PRICE_MONTHLY');
-const stripePriceYearly = defineSecret('STRIPE_PRICE_YEARLY');
+const stripePriceQuarterly = defineSecret('STRIPE_PRICE_QUARTERLY');
 
 const STRIPE_SECRETS = [
   stripeSecretKey,
   stripeWebhookSecret,
   stripePriceMonthly,
-  stripePriceYearly,
+  stripePriceQuarterly,
 ];
 
 function stripeClient() {
@@ -46,7 +46,7 @@ function stripeClient() {
 }
 
 function priceIdFor(plan) {
-  const id = plan === 'yearly' ? stripePriceYearly.value() : stripePriceMonthly.value();
+  const id = plan === 'quarterly' ? stripePriceQuarterly.value() : stripePriceMonthly.value();
   if (!id || id === 'unset' || !String(id).startsWith('price_')) {
     throw new HttpsError(
       'failed-precondition',
@@ -63,9 +63,9 @@ function requireUid(request) {
 }
 
 function asPlan(value) {
-  if (value === 'yearly' || value === 'annual') return 'yearly';
+  if (value === 'quarterly' || value === '3month' || value === '3months') return 'quarterly';
   if (value === 'monthly') return 'monthly';
-  throw new HttpsError('invalid-argument', 'Choose monthly or yearly.');
+  throw new HttpsError('invalid-argument', 'Choose monthly or 3 months.');
 }
 
 exports.createStripeCheckout = onCall({secrets: STRIPE_SECRETS}, async (request) => {
@@ -192,7 +192,7 @@ exports.stripeWebhook = onRequest(
 
 async function handleStripeEvent(db, stripe, event) {
   const monthlyPriceId = stripePriceMonthly.value();
-  const yearlyPriceId = stripePriceYearly.value();
+  const quarterlyPriceId = stripePriceQuarterly.value();
 
   if (event.type === 'checkout.session.completed') {
     const session = event.data.object;
@@ -204,7 +204,7 @@ async function handleStripeEvent(db, stripe, event) {
       uid,
       subscription,
       monthlyPriceId,
-      yearlyPriceId,
+      quarterlyPriceId,
       eventId: event.id,
     });
     return;
@@ -231,7 +231,7 @@ async function handleStripeEvent(db, stripe, event) {
       uid,
       subscription,
       monthlyPriceId,
-      yearlyPriceId,
+      quarterlyPriceId,
       eventId: event.id,
     });
     return;
@@ -253,7 +253,7 @@ async function handleStripeEvent(db, stripe, event) {
       uid,
       subscription,
       monthlyPriceId,
-      yearlyPriceId,
+      quarterlyPriceId,
       eventId: event.id,
     });
   }

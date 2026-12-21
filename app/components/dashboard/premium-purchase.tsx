@@ -7,8 +7,8 @@ import { DashboardShell } from "@/app/components/dashboard/dashboard-shell";
 import {
   formatLaunchPrice,
   formatRegularPrice,
-  yearlyMonthlyEquivalent,
-  yearlySavePercent,
+  quarterlyMonthlyEquivalent,
+  quarterlySavePercent,
 } from "@/lib/pricing";
 
 const FEATURES = [
@@ -20,14 +20,21 @@ const FEATURES = [
   "Preparation completion certificates",
 ] as const;
 
-type Plan = "monthly" | "annual";
+type Plan = "monthly" | "quarterly";
 
 export function PremiumPurchase() {
-  const [plan, setPlan] = useState<Plan>("annual");
+  const [plan, setPlan] = useState<Plan>("quarterly");
   const [showCloseTip, setShowCloseTip] = useState(false);
   const [currency, setCurrency] = usePriceCurrency();
   const monthlyLaunch = formatLaunchPrice(currency, "monthly");
-  const yearlyLaunch = formatLaunchPrice(currency, "yearly");
+  const quarterlyLaunch = formatLaunchPrice(currency, "quarterly");
+  const cancelBy = new Date();
+  cancelBy.setDate(cancelBy.getDate() + 7);
+  const cancelByLabel = cancelBy.toLocaleDateString(undefined, {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
 
   return (
     <DashboardShell
@@ -102,9 +109,9 @@ export function PremiumPurchase() {
 
           <button
             type="button"
-            onClick={() => setPlan("annual")}
+            onClick={() => setPlan("quarterly")}
             className={`relative rounded-2xl border-2 px-5 py-5 text-left transition ${
-              plan === "annual"
+              plan === "quarterly"
                 ? "border-[#2b5ce6] bg-white shadow-sm"
                 : "border-[#E2E8F0] bg-white hover:border-[#CBD5E1]"
             }`}
@@ -113,22 +120,22 @@ export function PremiumPurchase() {
               Best Value
             </span>
             <div className="flex items-center gap-2.5">
-              <Radio checked={plan === "annual"} />
-              <span className="text-base font-semibold text-[#141B2B]">Annual</span>
+              <Radio checked={plan === "quarterly"} />
+              <span className="text-base font-semibold text-[#141B2B]">3 Months</span>
             </div>
             <p className="mt-3 text-sm text-[#94A3B8] line-through">
-              {formatRegularPrice(currency, "yearly")}
+              {formatRegularPrice(currency, "quarterly")}
             </p>
             <p>
-              <span className="text-3xl font-bold tabular-nums text-[#141B2B]">{yearlyLaunch}</span>
-              <span className="text-sm text-[#64748B]"> /year</span>
+              <span className="text-3xl font-bold tabular-nums text-[#141B2B]">{quarterlyLaunch}</span>
+              <span className="text-sm text-[#64748B]"> /3 months</span>
             </p>
             <p className="mt-1 text-xs text-[#94A3B8]">
-              (only {yearlyMonthlyEquivalent(currency)}/month)
+              (only {quarterlyMonthlyEquivalent(currency)}/month)
             </p>
             <div className="mt-3 flex flex-wrap justify-center gap-2">
               <span className="rounded-full bg-[#DCFCE7] px-3 py-1 text-xs font-bold text-[#15803D]">
-                Save {yearlySavePercent(currency)}%
+                Save {quarterlySavePercent(currency)}%
               </span>
               <span className="rounded-full bg-[#DBEAFE] px-3 py-1 text-xs font-bold text-[#2563EB]">
                 7-day free trial
@@ -178,8 +185,8 @@ export function PremiumPurchase() {
         </Link>
 
         <p className="mt-3 max-w-md text-center text-xs leading-5 text-[#94A3B8]">
-          Then {plan === "annual" ? `${yearlyLaunch}/year` : `${monthlyLaunch}/month`}. Cancel before{" "}
-          <span className="text-[#2b5ce6]">31 Aug 2026</span> to avoid charge. Trial
+          Then {plan === "quarterly" ? `${quarterlyLaunch}/3 months` : `${monthlyLaunch}/month`}. Cancel before{" "}
+          <span className="text-[#2b5ce6]">{cancelByLabel}</span> to avoid charge. Trial
           requires a payment method. Your trial ends after 7 days unless cancelled.
         </p>
 

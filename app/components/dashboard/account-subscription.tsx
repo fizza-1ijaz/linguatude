@@ -191,7 +191,7 @@ function FreeView() {
           </span>
           <div>
             <p className="text-base font-bold text-[#141B2B]">
-              IELTS Premium — Annual
+              IELTS Premium — 3 Months
             </p>
             <p className="mt-1 text-sm text-[#64748B]">
               Get more AI practice and full mock tests for your IELTS preparation.
@@ -245,7 +245,7 @@ function FreeView() {
         href="/dashboard/premium"
         className="text-center text-sm font-semibold text-[#2b5ce6] transition hover:underline"
       >
-        Choose Monthly or Yearly
+        Choose Monthly or 3 Months
       </Link>
     </>
   );
@@ -358,10 +358,10 @@ function ActiveView() {
             <p className="text-[10px] font-semibold uppercase tracking-wide text-[#94A3B8]">
               Plan
             </p>
-            <p className="mt-0.5 text-sm font-bold text-[#141B2B]">Annual</p>
+            <p className="mt-0.5 text-sm font-bold text-[#141B2B]">3 Months</p>
           </div>
           <div className="text-right">
-            <p className="text-base font-bold text-[#141B2B]">$XX.XX / year</p>
+            <p className="text-base font-bold text-[#141B2B]">$XX.XX / 3 months</p>
             <p className="text-xs text-[#64748B]">Renews on 14 Mar 2028</p>
           </div>
         </div>

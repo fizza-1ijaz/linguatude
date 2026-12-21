@@ -14,7 +14,7 @@ export type EntitlementState =
 
 export type EntitlementDoc = {
   state: EntitlementState;
-  plan?: "monthly" | "yearly" | null;
+  plan?: "monthly" | "quarterly" | "yearly" | null;
   source?: "apple" | "google" | "stripe" | null;
   trialUsed?: boolean;
   aiAllowance?: number;
@@ -125,7 +125,9 @@ export function entitlementLabel(ent: EntitlementDoc | null | undefined): string
     case "trial_cancelled":
       return "Trial (cancelled)";
     case "paid":
-      return ent.plan === "yearly" ? "Premium · Yearly" : "Premium · Monthly";
+      if (ent.plan === "quarterly") return "Premium · 3 Months";
+      if (ent.plan === "yearly") return "Premium · Yearly";
+      return "Premium · Monthly";
     case "paid_cancelled":
       return "Premium (cancelled)";
     case "past_due":

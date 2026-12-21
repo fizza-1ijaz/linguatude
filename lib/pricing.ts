@@ -1,7 +1,7 @@
 import pricingPlans from "@/content/pricing-plans.json";
 
 export type PriceCurrency = "USD" | "PKR" | "AUD";
-export type PaidPlan = "monthly" | "yearly";
+export type PaidPlan = "monthly" | "quarterly";
 
 export const PRICE_CURRENCIES = pricingPlans.currencies as PriceCurrency[];
 export const DEFAULT_PRICE_CURRENCY: PriceCurrency = "USD";
@@ -16,6 +16,10 @@ const TABLE = pricingPlans.launchPrices as Record<
 
 export function isPriceCurrency(value: string | null): value is PriceCurrency {
   return value === "USD" || value === "PKR" || value === "AUD";
+}
+
+export function isPaidPlan(value: string | null | undefined): value is PaidPlan {
+  return value === "monthly" || value === "quarterly";
 }
 
 export function planPrice(currency: PriceCurrency, plan: PaidPlan): PlanPrice {
@@ -42,13 +46,17 @@ export function formatRegularPrice(currency: PriceCurrency, plan: PaidPlan): str
   return formatMoney(planPrice(currency, plan).regular, currency);
 }
 
-export function yearlyMonthlyEquivalent(currency: PriceCurrency): string {
-  return formatMoney(planPrice(currency, "yearly").launch / 12, currency);
+export function planPeriodSuffix(plan: PaidPlan): string {
+  return plan === "quarterly" ? "/ 3 months" : "/ month";
 }
 
-export function yearlySavePercent(currency: PriceCurrency): number {
-  const monthlyYear = planPrice(currency, "monthly").launch * 12;
-  const yearly = planPrice(currency, "yearly").launch;
-  if (monthlyYear <= 0) return 0;
-  return Math.round((1 - yearly / monthlyYear) * 100);
+export function quarterlyMonthlyEquivalent(currency: PriceCurrency): string {
+  return formatMoney(planPrice(currency, "quarterly").launch / 3, currency);
+}
+
+export function quarterlySavePercent(currency: PriceCurrency): number {
+  const monthlyThree = planPrice(currency, "monthly").launch * 3;
+  const quarterly = planPrice(currency, "quarterly").launch;
+  if (monthlyThree <= 0) return 0;
+  return Math.round((1 - quarterly / monthlyThree) * 100);
 }

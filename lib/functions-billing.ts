@@ -2,7 +2,7 @@ import { httpsCallable } from "firebase/functions";
 import { functions } from "@/lib/firebase";
 import { functionsErrorMessage } from "@/lib/functions-learning";
 
-export type StripePlan = "monthly" | "yearly";
+export type StripePlan = "monthly" | "quarterly";
 
 function siteOrigin() {
   if (typeof window !== "undefined") return window.location.origin;

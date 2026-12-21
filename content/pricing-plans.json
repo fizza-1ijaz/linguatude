@@ -29,7 +29,7 @@
           "priceSuffix": "/ 7 days",
           "currency": "USD",
           "badge": "7-day trial",
-          "note": "Payment method required. Choose Monthly or Yearly before activating.",
+          "note": "Payment method required. Choose Monthly or 3 Months before activating.",
           "cta": "Activate Trial",
           "ctaVariant": "primary",
           "featured": true,
@@ -56,15 +56,15 @@
           ]
         },
         {
-          "id": "yearly",
-          "name": "Yearly Premium",
-          "price": 49.99,
-          "priceSuffix": "/ year",
+          "id": "quarterly",
+          "name": "3 Months Premium",
+          "price": 12.49,
+          "priceSuffix": "/ 3 months",
           "currency": "USD",
-          "badge": "Save with yearly",
+          "badge": "Save with 3 months",
           "badgeTone": "green",
           "note": null,
-          "cta": "Choose Yearly",
+          "cta": "Choose 3 Months",
           "ctaVariant": "outline",
           "features": [
             "100 combined AI Speaking + Writing attempts / month",
@@ -103,7 +103,7 @@
           "priceSuffix": "/ 7 days",
           "currency": "USD",
           "badge": "7-day trial",
-          "note": "Payment method required. Choose Monthly or Yearly before activating.",
+          "note": "Payment method required. Choose Monthly or 3 Months before activating.",
           "cta": "Activate Trial",
           "ctaVariant": "primary",
           "featured": true,
@@ -130,15 +130,15 @@
           ]
         },
         {
-          "id": "yearly",
-          "name": "Yearly Premium",
-          "price": 49.99,
-          "priceSuffix": "/ year",
+          "id": "quarterly",
+          "name": "3 Months Premium",
+          "price": 12.49,
+          "priceSuffix": "/ 3 months",
           "currency": "USD",
-          "badge": "Save with yearly",
+          "badge": "Save with 3 months",
           "badgeTone": "green",
           "note": null,
-          "cta": "Choose Yearly",
+          "cta": "Choose 3 Months",
           "ctaVariant": "outline",
           "features": [
             "100 combined AI Speaking + Writing attempts / month",
@@ -157,15 +157,15 @@
   "launchPrices": {
     "USD": {
       "monthly": { "launch": 4.99, "regular": 9.99 },
-      "yearly": { "launch": 49.99, "regular": 99.99 }
+      "quarterly": { "launch": 12.49, "regular": 24.99 }
     },
     "PKR": {
       "monthly": { "launch": 1399, "regular": 2799 },
-      "yearly": { "launch": 13999, "regular": 27999 }
+      "quarterly": { "launch": 3499, "regular": 6999 }
     },
     "AUD": {
       "monthly": { "launch": 7.13, "regular": 14.27 },
-      "yearly": { "launch": 71.41, "regular": 142.84 }
+      "quarterly": { "launch": 17.84, "regular": 35.70 }
     }
   }
 }

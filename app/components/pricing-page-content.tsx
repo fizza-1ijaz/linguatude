@@ -14,13 +14,14 @@ import {
   formatLaunchPrice,
   formatMoney,
   formatRegularPrice,
+  isPaidPlan,
   type PriceCurrency,
 } from "@/lib/pricing";
 
 type Plan = ReturnType<typeof getPricingPlans>["exams"]["pte"]["plans"][number];
 
 function planLaunch(plan: Plan, currency: PriceCurrency): string {
-  if (plan.id === "monthly" || plan.id === "yearly") {
+  if (isPaidPlan(plan.id)) {
     return formatLaunchPrice(currency, plan.id);
   }
   return formatMoney(typeof plan.price === "number" ? plan.price : 0, currency);
@@ -52,12 +53,12 @@ export function PricingPageContent() {
       router.push("/dashboard/premium");
       return;
     }
-    const plan = planId === "yearly" ? "yearly" : "monthly";
+    if (!isPaidPlan(planId)) return;
     setCheckoutBusy(planId);
     try {
       await startStripeCheckout({
-        plan,
-        trial: planId === "trial",
+        plan: planId,
+        trial: false,
         successPath: "/dashboard/premium/welcome?checkout=success",
         cancelPath: "/pricing?checkout=cancelled",
       });
@@ -226,7 +227,7 @@ export function PricingPageContent() {
                       </h3>
 
                       <div className="mt-4">
-                        {plan.id === "monthly" || plan.id === "yearly" ? (
+                        {isPaidPlan(plan.id) ? (
                           <p className="text-sm font-medium text-[#94A3B8] line-through">
                             {formatRegularPrice(currency, plan.id)}
                           </p>

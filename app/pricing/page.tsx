@@ -5,7 +5,7 @@ import { SiteHeader } from "@/app/components/site-header";
 export const metadata: Metadata = {
   title: "Pricing | Linguatude",
   description:
-    "Choose your exam and plan. Flexible Linguatude pricing for PTE and IELTS — start free, try Premium, or go Monthly or Yearly.",
+    "Choose your exam and plan. Flexible Linguatude pricing for PTE and IELTS — start free, try Premium, or go Monthly or 3 Months.",
   alternates: { canonical: "/pricing" },
 };
 
