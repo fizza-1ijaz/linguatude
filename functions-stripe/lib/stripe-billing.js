@@ -1,6 +1,7 @@
 'use strict';
 
 const {FieldValue, Timestamp} = require('firebase-admin/firestore');
+const {HttpsError} = require('firebase-functions/v2/https');
 const {
   EXAMS,
   allowancesFor,
@@ -14,6 +15,7 @@ const {
 const ALLOWED_ORIGINS = new Set([
   'https://linguatude.com',
   'https://www.linguatude.com',
+  'https://linguatude.vercel.app',
   'http://localhost:3000',
   'http://127.0.0.1:3000',
 ]);
@@ -26,14 +28,26 @@ function originOf(url) {
   }
 }
 
+function isAllowedOrigin(origin) {
+  if (!origin) return false;
+  if (ALLOWED_ORIGINS.has(origin)) return true;
+  let parsed;
+  try {
+    parsed = new URL(origin);
+  } catch {
+    return false;
+  }
+  const localHost = parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1';
+  if (localHost && (parsed.protocol === 'http:' || parsed.protocol === 'https:')) return true;
+  return parsed.protocol === 'https:' && /^linguatude(?:-[a-z0-9-]+)?\.vercel\.app$/.test(parsed.hostname);
+}
+
 function assertReturnUrl(url, fallbackPath) {
   const site = process.env.LINGUATUDE_SITE_URL || 'https://linguatude.com';
   const candidate = typeof url === 'string' && url ? url : `${site}${fallbackPath}`;
   const origin = originOf(candidate);
-  if (!ALLOWED_ORIGINS.has(origin) && origin !== originOf(site)) {
-    const err = new Error('Return URL is not allowed.');
-    err.code = 'invalid-argument';
-    throw err;
+  if (!isAllowedOrigin(origin) && origin !== originOf(site)) {
+    throw new HttpsError('invalid-argument', 'Return URL is not allowed.');
   }
   return candidate;
 }

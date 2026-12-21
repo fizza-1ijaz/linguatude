@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useEffect, useId, useState } from "react";
+import { useAuth } from "@/app/components/auth-provider";
 
 const PRIMARY_LINKS = [
   { href: "/", label: "Home" },
@@ -45,6 +46,9 @@ export function SiteHeader() {
   const [hidden, setHidden] = useState(false);
   const menuId = useId();
   const reduce = useReducedMotion();
+  const { user, loading } = useAuth();
+  const accountHref = user ? "/dashboard" : "/login";
+  const accountLabel = user ? "Dashboard" : "Log in";
 
   useEffect(() => {
     if (!open) return;
@@ -148,6 +152,14 @@ export function SiteHeader() {
         </nav>
 
         <div className="ml-auto flex items-center gap-2 lg:ml-0">
+          {loading ? null : (
+            <Link
+              href={accountHref}
+              className="inline-flex h-10 items-center justify-center rounded-lg bg-[#2D5BFF] px-3.5 text-sm font-bold text-white transition hover:bg-[#244FE6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2D5BFF]/40"
+            >
+              {accountLabel}
+            </Link>
+          )}
           <motion.button
             type="button"
             className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-[#2D5BFF] transition hover:bg-[#eff6ff] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2D5BFF]/40 dark:hover:bg-[#1e3a8a]/40 xl:hidden"
@@ -191,6 +203,15 @@ export function SiteHeader() {
             transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
           >
             <nav className="flex flex-col gap-1 py-4" aria-label="Mobile">
+              {loading ? null : (
+                <Link
+                  href={accountHref}
+                  className="mb-2 inline-flex h-11 items-center justify-center rounded-lg bg-[#2D5BFF] px-3 text-sm font-bold text-white"
+                  onClick={() => setOpen(false)}
+                >
+                  {accountLabel}
+                </Link>
+              )}
               {[...PRIMARY_LINKS, ...SECONDARY_LINKS].map((link, i) => (
                 <motion.div
                   key={link.label}

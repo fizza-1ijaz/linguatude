@@ -31,7 +31,10 @@ export function SocialAuthButtons({ mode }: Props) {
         provider === "google" ? await signInGoogle() : await signInApple();
       const isNew =
         cred.user.metadata.creationTime === cred.user.metadata.lastSignInTime;
-      if (mode === "signup" || isNew) {
+      const next = new URLSearchParams(window.location.search).get("next");
+      if (next && next.startsWith("/") && !next.startsWith("//") && !(mode === "signup" || isNew)) {
+        router.push(next);
+      } else if (mode === "signup" || isNew) {
         router.push("/onboarding");
       } else {
         router.push(await postAuthPath());

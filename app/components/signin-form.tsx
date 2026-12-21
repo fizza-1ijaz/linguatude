@@ -42,6 +42,11 @@ export function SigninForm() {
 
     try {
       await signInEmail(email, password);
+      const next = new URLSearchParams(window.location.search).get("next");
+      if (next && next.startsWith("/") && !next.startsWith("//")) {
+        router.push(next);
+        return;
+      }
       router.push(await postAuthPath());
     } catch (err) {
       setStatus("error");
