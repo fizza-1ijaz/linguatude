@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { DashboardShell } from "@/app/components/dashboard/dashboard-shell";
 import { useDashboardExam } from "@/app/components/dashboard/use-dashboard-exam";
+import { useExamEntitlement } from "@/app/components/dashboard/use-exam-entitlement";
+import { hasPremiumAccess } from "@/lib/entitlements";
 import { toDashboardExamId } from "@/lib/exam-ids";
 import {
   advanceMockState,
@@ -46,6 +48,8 @@ export function MockHome() {
   const router = useRouter();
   const exam = useDashboardExam();
   const examId = toDashboardExamId(exam);
+  const { ent } = useExamEntitlement(exam);
+  const premium = hasPremiumAccess(ent);
   const [history, setHistory] = useState<MockHistoryEntry[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -219,9 +223,11 @@ export function MockHome() {
                     </span>
                     <h2 className="text-lg font-bold text-[#141B2B]">Full Mock Test</h2>
                   </div>
-                  <span className="flex size-8 items-center justify-center rounded-full bg-[#F1F5F9] text-[#64748B]">
-                    <LockIcon />
-                  </span>
+                  {premium ? null : (
+                    <span className="flex size-8 items-center justify-center rounded-full bg-[#F1F5F9] text-[#64748B]">
+                      <LockIcon />
+                    </span>
+                  )}
                 </div>
                 <div className="mt-3 flex flex-wrap gap-2">
                   {[exam === "pte" ? "~2 hours" : "~165 minutes", "Full exam format", "Trial & Premium"].map((t) => (
@@ -240,8 +246,10 @@ export function MockHome() {
                 </p>
                 <div className="mt-4 flex flex-col gap-3 rounded-xl bg-[#F1F5F9] px-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-4">
                   <p className="inline-flex items-center gap-2 text-sm text-[#64748B]">
-                    <LockIcon />
-                    Full Mock Tests require Trial or Premium access.
+                    {premium ? null : <LockIcon />}
+                    {premium
+                      ? "Full mock tests are included in your plan."
+                      : "Full Mock Tests require Trial or Premium access."}
                   </p>
                   <button
                     type="button"

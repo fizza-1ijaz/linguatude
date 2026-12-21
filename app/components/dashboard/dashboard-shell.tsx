@@ -5,7 +5,9 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/app/components/auth-provider";
+import { useExamEntitlement } from "@/app/components/dashboard/use-exam-entitlement";
 import { getUserDisplayName } from "@/lib/auth";
+import { hasPremiumAccess, sidebarPlanLabel } from "@/lib/entitlements";
 
 import {
   EXAM_STORAGE_KEY,
@@ -262,8 +264,11 @@ function DashboardSidebarContent({
 }) {
   const router = useRouter();
   const { user, signOut } = useAuth();
+  const { ent, ready } = useExamEntitlement(exam);
   const displayName = user ? getUserDisplayName(user) : "Account";
   const initial = displayName.charAt(0).toUpperCase();
+  const planLabel = ready ? sidebarPlanLabel(ent) : "Checking plan…";
+  const premium = hasPremiumAccess(ent);
 
   async function handleLogout() {
     onNavigate?.();
@@ -397,12 +402,12 @@ function DashboardSidebarContent({
         </button>
 
         <Link
-          href="/dashboard/premium"
+          href={premium ? "/dashboard/account/subscription" : "/dashboard/premium"}
           onClick={onNavigate}
           className="mt-2 flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-[#2b5ce6] text-[13px] font-semibold text-white shadow-sm transition hover:bg-[#244FE6]"
         >
           <CrownIcon />
-          Upgrade to Pro
+          {premium ? "Manage plan" : "Upgrade to Pro"}
         </Link>
 
         <Link
@@ -426,8 +431,8 @@ function DashboardSidebarContent({
             <span className="block truncate text-[13px] font-bold text-[#1E293B]">
               {displayName}
             </span>
-            <span className="block text-[11px] font-medium text-[#94A3B8]">
-              Free Plan
+            <span className="block truncate text-[11px] font-medium text-[#94A3B8]">
+              {planLabel}
             </span>
           </span>
           <ChevronDownIcon />

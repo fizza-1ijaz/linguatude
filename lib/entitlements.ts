@@ -139,3 +139,22 @@ export function entitlementLabel(ent: EntitlementDoc | null | undefined): string
       return "Free";
   }
 }
+
+const PREMIUM_ACCESS_STATES = new Set([
+  "trial",
+  "trial_cancelled",
+  "paid",
+  "paid_cancelled",
+  "past_due",
+]);
+
+export function hasPremiumAccess(ent: EntitlementDoc | null | undefined): boolean {
+  return Boolean(ent?.state && PREMIUM_ACCESS_STATES.has(ent.state));
+}
+
+/** Short label for the sidebar profile tab. */
+export function sidebarPlanLabel(ent: EntitlementDoc | null | undefined): string {
+  if (!ent || ent.state === "free") return "Free Plan";
+  if (ent.state === "expired") return "Free Plan";
+  return entitlementLabel(ent);
+}

@@ -4,6 +4,9 @@ import Link from "next/link";
 import { useState } from "react";
 import { CurrencySelect, usePriceCurrency } from "@/app/components/currency-select";
 import { DashboardShell } from "@/app/components/dashboard/dashboard-shell";
+import { useDashboardExam } from "@/app/components/dashboard/use-dashboard-exam";
+import { useExamEntitlement } from "@/app/components/dashboard/use-exam-entitlement";
+import { entitlementLabel, hasPremiumAccess } from "@/lib/entitlements";
 import {
   formatLaunchPrice,
   formatRegularPrice,
@@ -26,6 +29,9 @@ export function PremiumPurchase() {
   const [plan, setPlan] = useState<Plan>("quarterly");
   const [showCloseTip, setShowCloseTip] = useState(false);
   const [currency, setCurrency] = usePriceCurrency();
+  const exam = useDashboardExam();
+  const { ent, ready } = useExamEntitlement(exam);
+  const alreadyPremium = hasPremiumAccess(ent);
   const monthlyLaunch = formatLaunchPrice(currency, "monthly");
   const quarterlyLaunch = formatLaunchPrice(currency, "quarterly");
   const cancelBy = new Date();
@@ -69,12 +75,24 @@ export function PremiumPurchase() {
         </div>
 
         <h1 className="mt-5 text-balance text-2xl font-bold tracking-tight text-[#141B2B] sm:text-3xl">
-          Unlock your full learning experience
+          {alreadyPremium ? "Your Premium plan is active" : "Unlock your full learning experience"}
         </h1>
         <p className="mt-2 text-sm text-[#64748B] sm:text-base">
-          Upgrade to Premium to continue.
+          {alreadyPremium
+            ? `${exam === "pte" ? "PTE" : "IELTS"} · ${entitlementLabel(ent)}`
+            : ready
+              ? "Upgrade to Premium to continue."
+              : "Checking your plan…"}
         </p>
-
+        {!ready ? null : alreadyPremium ? (
+          <Link
+            href="/dashboard/account/subscription"
+            className="mt-5 inline-flex h-12 w-full items-center justify-center rounded-xl bg-[#2b5ce6] text-base font-bold text-white transition hover:bg-[#244FE6]"
+          >
+            Manage subscription
+          </Link>
+        ) : (
+          <>
         <div className="mt-6">
           <CurrencySelect value={currency} onChange={setCurrency} />
         </div>
@@ -196,6 +214,8 @@ export function PremiumPurchase() {
             Restore purchase
           </Link>
         </p>
+          </>
+        )}
       </div>
     </DashboardShell>
   );

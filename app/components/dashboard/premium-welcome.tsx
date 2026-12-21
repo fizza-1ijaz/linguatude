@@ -1,26 +1,96 @@
 "use client";
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
+import { useAuth } from "@/app/components/auth-provider";
 import { DashboardShell } from "@/app/components/dashboard/dashboard-shell";
+import { useDashboardExam } from "@/app/components/dashboard/use-dashboard-exam";
+import { useExamEntitlement } from "@/app/components/dashboard/use-exam-entitlement";
+import { getUserDisplayName } from "@/lib/auth";
+import {
+  entitlementLabel,
+  hasPremiumAccess,
+  remainingAi,
+  remainingMocks,
+} from "@/lib/entitlements";
+import { syncStripeCheckout } from "@/lib/functions-billing";
 
-const BENEFITS = [
-  {
-    title: "25 AI Speaking + Writing attempts",
-    description: "Practice as much as you want with personalized AI feedback.",
-  },
-  {
-    title: "1 full mock test",
-    description:
-      "Unlimited access to quick and full mocks for Reading, Listening, Speaking and Writing.",
-  },
-  {
-    title: "Complete adaptive learning plan",
-    description:
-      "A personalized plan that adapts to you and helps you improve faster.",
-  },
-] as const;
+function PremiumWelcomeInner() {
+  const params = useSearchParams();
+  const sessionId = params.get("session_id");
+  const { user } = useAuth();
+  const exam = useDashboardExam();
+  const { ent, ready } = useExamEntitlement(exam);
+  const [syncError, setSyncError] = useState<string | null>(null);
+  const [syncing, setSyncing] = useState(Boolean(sessionId));
+  const firstName = getUserDisplayName(user).split(/\s+/)[0] || "there";
+  const premium = hasPremiumAccess(ent);
+  const trial = ent?.state === "trial" || ent?.state === "trial_cancelled";
 
-export function PremiumWelcome() {
+  useEffect(() => {
+    if (!sessionId) {
+      setSyncing(false);
+      return;
+    }
+    let cancelled = false;
+    setSyncing(true);
+    void syncStripeCheckout(sessionId)
+      .catch((err: unknown) => {
+        if (!cancelled) {
+          setSyncError(
+            err instanceof Error ? err.message : "Could not confirm your plan yet.",
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setSyncing(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [sessionId]);
+
+  const aiLeft = remainingAi(ent);
+  const mocksLeft = remainingMocks(ent);
+  const benefits = trial
+    ? [
+        {
+          title: `${ent?.aiAllowance ?? 25} AI Speaking + Writing attempts`,
+          description: "Use your trial allowance for speaking and writing practice.",
+        },
+        {
+          title: `${ent?.mockAllowance ?? 1} full mock test`,
+          description: "Your trial includes one full mock for this exam.",
+        },
+        {
+          title: "Complete adaptive learning plan",
+          description:
+            "A personalized plan that adapts to you and helps you improve faster.",
+        },
+      ]
+    : [
+        {
+          title: `${ent?.aiAllowance ?? 100} AI Speaking + Writing attempts / month`,
+          description: "Paid allowances refresh each entitlement month.",
+        },
+        {
+          title: `${ent?.mockAllowance ?? 3} full mock tests / month`,
+          description: "Full mocks are included with Monthly and 3 Months.",
+        },
+        {
+          title: "Complete adaptive learning plan",
+          description:
+            "A personalized plan that adapts to you and helps you improve faster.",
+        },
+      ];
+
+  const statusLabel = premium
+    ? entitlementLabel(ent)
+    : syncing || !ready
+      ? "Confirming your plan…"
+      : "Waiting for your plan to update";
+
   return (
     <DashboardShell
       title="Welcome to Premium"
@@ -36,20 +106,36 @@ export function PremiumWelcome() {
         </div>
 
         <p className="mt-6 text-balance text-base font-semibold text-[#141B2B] sm:text-lg">
-          Welcome, John!
+          Welcome, {firstName}!
         </p>
 
         <span className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-[#A7F3D0] bg-[#F0FFF4] px-3 py-1.5 text-sm font-semibold text-[#34C759]">
           <CrownTiny />
-          Premium · 7-day free trial active
+          {statusLabel}
         </span>
 
         <p className="mt-3 text-sm text-[#64748B] sm:text-base">
-          Your Premium trial is active. Start learning with your trial benefits.
+          {premium
+            ? trial
+              ? "Your Premium trial is active. Start learning with your trial benefits."
+              : "Your Premium plan is active. Start learning with your plan benefits."
+            : "Payment is complete. Your dashboard will show the new plan as soon as it is confirmed."}
         </p>
 
+        {premium && aiLeft != null ? (
+          <p className="mt-2 text-sm text-[#64748B]">
+            {aiLeft} AI attempts left · {mocksLeft ?? 0} full mocks left
+          </p>
+        ) : null}
+
+        {syncError && !premium ? (
+          <p className="mt-3 text-sm text-[#B91C1C]" role="alert">
+            {syncError}
+          </p>
+        ) : null}
+
         <div className="mt-8 w-full overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white text-left shadow-[0_8px_24px_-16px_rgba(15,23,42,0.16)]">
-          {BENEFITS.map((b, i) => (
+          {benefits.map((b, i) => (
             <div
               key={b.title}
               className={`flex items-start gap-3 px-5 py-4 ${
@@ -76,6 +162,14 @@ export function PremiumWelcome() {
         </Link>
       </div>
     </DashboardShell>
+  );
+}
+
+export function PremiumWelcome() {
+  return (
+    <Suspense fallback={null}>
+      <PremiumWelcomeInner />
+    </Suspense>
   );
 }
 

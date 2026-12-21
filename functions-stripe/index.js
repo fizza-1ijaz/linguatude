@@ -126,6 +126,38 @@ exports.createStripeCheckout = onCall({secrets: STRIPE_SECRETS}, async (request)
   return {url: session.url, id: session.id, trial: trialOk};
 });
 
+exports.syncStripeCheckout = onCall({secrets: STRIPE_SECRETS}, async (request) => {
+  const uid = requireUid(request);
+  const sessionId = typeof request.data?.sessionId === 'string' ? request.data.sessionId.trim() : '';
+  if (!sessionId.startsWith('cs_')) {
+    throw new HttpsError('invalid-argument', 'Checkout session is missing.');
+  }
+
+  const stripe = stripeClient();
+  const session = await stripe.checkout.sessions.retrieve(sessionId);
+  const owner = session.client_reference_id || session.metadata?.firebaseUid;
+  if (owner !== uid) {
+    throw new HttpsError('permission-denied', 'This checkout does not belong to your account.');
+  }
+  if (session.status !== 'complete' || !session.subscription) {
+    throw new HttpsError('failed-precondition', 'Checkout is not complete yet.');
+  }
+
+  const subscriptionId = typeof session.subscription === 'string'
+    ? session.subscription
+    : session.subscription.id;
+  const subscription = await stripe.subscriptions.retrieve(subscriptionId);
+  const result = await applyStripeSubscription({
+    db: getFirestore(),
+    uid,
+    subscription,
+    monthlyPriceId: stripePriceMonthly.value(),
+    quarterlyPriceId: stripePriceQuarterly.value(),
+    eventId: `sync_${sessionId}`,
+  });
+  return {applied: result.applied !== false, reason: result.reason || null};
+});
+
 exports.createStripePortal = onCall({secrets: STRIPE_SECRETS}, async (request) => {
   const uid = requireUid(request);
   const db = getFirestore();

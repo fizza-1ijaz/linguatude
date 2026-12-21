@@ -41,6 +41,18 @@ export async function startStripeCheckout(input: {
   }
 }
 
+export async function syncStripeCheckout(sessionId: string): Promise<void> {
+  const callable = httpsCallable<{ sessionId: string }, { applied?: boolean }>(
+    functions,
+    "syncStripeCheckout",
+  );
+  try {
+    await callable({ sessionId });
+  } catch (err) {
+    throw new Error(functionsErrorMessage(err));
+  }
+}
+
 export async function openStripePortal(
   returnPath = "/dashboard/account/subscription",
 ): Promise<void> {

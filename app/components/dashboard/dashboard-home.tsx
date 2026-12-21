@@ -8,7 +8,9 @@ import { DashboardShell } from "@/app/components/dashboard/dashboard-shell";
 import { DailyGoalCompleteModal } from "@/app/components/dashboard/daily-goal-complete-modal";
 import { readOnboardingState } from "@/app/components/onboarding/onboarding-state";
 import { useDashboardExam } from "@/app/components/dashboard/use-dashboard-exam";
+import { useExamEntitlement } from "@/app/components/dashboard/use-exam-entitlement";
 import { getUserDisplayName } from "@/lib/auth";
+import { hasPremiumAccess } from "@/lib/entitlements";
 import { toDashboardExamId } from "@/lib/exam-ids";
 import { practiceHref, queueTaskTitle } from "@/lib/practice-catalog";
 
@@ -35,6 +37,8 @@ export function DashboardHome() {
   const { user } = useAuth();
   const exam = useDashboardExam();
   const examId = toDashboardExamId(exam);
+  const { ent } = useExamEntitlement(exam);
+  const premium = hasPremiumAccess(ent);
   const [goalModalOpen, setGoalModalOpen] = useState(false);
   const [testDate, setTestDate] = useState<string | null>(null);
   const [streak, setStreak] = useState<number | null>(null);
@@ -412,14 +416,15 @@ export function DashboardHome() {
                     Full Mock Tests
                   </h3>
                   <p className="mt-1.5 text-[13px] leading-5 text-[#57534E]">
-                    Test your skills with a complete mock experience. Available
-                    with Trial and Premium only.
+                    {premium
+                      ? "Your plan includes full mock tests. Start one when you are ready."
+                      : "Test your skills with a complete mock experience. Available with Trial and Premium only."}
                   </p>
                   <Link
-                    href="/dashboard/premium"
+                    href={premium ? "/dashboard/mock" : "/dashboard/premium"}
                     className="mt-4 inline-flex h-9 w-full items-center justify-center rounded-full border border-[#F97316] bg-white text-[13px] font-semibold text-[#EA580C] transition hover:bg-[#FFF7ED]"
                   >
-                    Upgrade to Premium →
+                    {premium ? "Start a mock test →" : "Upgrade to Premium →"}
                   </Link>
                 </div>
               </section>
