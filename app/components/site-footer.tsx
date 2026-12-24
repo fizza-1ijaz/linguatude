@@ -187,8 +187,8 @@ export function SiteFooter() {
               Download the app
             </h3>
             <div className="mt-3 flex flex-row flex-nowrap items-center justify-center gap-2 lg:flex-col lg:items-start">
-              <ComingSoonStoreButton store="apple" />
-              <ComingSoonStoreButton store="google" />
+              <StoreButton store="apple" />
+              <StoreButton store="google" />
             </div>
           </div>
         </div>
@@ -274,22 +274,29 @@ export function SiteFooter() {
   );
 }
 
-function ComingSoonStoreButton({ store }: { store: "apple" | "google" }) {
+function StoreButton({ store }: { store: "apple" | "google" }) {
+  const href =
+    store === "apple"
+      ? "https://apps.apple.com/app/id6839592785"
+      : "https://play.google.com/store/apps/details?id=com.skyensystems.linguatude";
   return (
-    <div
-      className="inline-flex h-9 min-w-0 max-w-[9.75rem] flex-1 items-center justify-center gap-2 rounded-lg border border-[#334155] bg-[#020617] px-2.5 text-center sm:min-w-[9.75rem] sm:flex-none"
-      aria-label={`${store === "apple" ? "App Store" : "Google Play"} — Coming soon`}
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="inline-flex h-9 min-w-0 max-w-[9.75rem] flex-1 items-center justify-center gap-2 rounded-lg border border-[#334155] bg-[#020617] px-2.5 text-center transition hover:border-[#60A5FA] sm:min-w-[9.75rem] sm:flex-none"
+      aria-label={store === "apple" ? "Download on the App Store" : "Get it on Google Play"}
     >
       {store === "apple" ? <AppleLogo /> : <PlayLogo />}
       <span className="flex min-w-0 flex-col leading-tight text-center">
         <span className="text-[0.5625rem] font-medium uppercase tracking-wide text-[#94A3B8]">
-          Coming soon
+          {store === "apple" ? "Download on the" : "Get it on"}
         </span>
         <span className="truncate text-xs font-semibold text-white">
           {store === "apple" ? "App Store" : "Google Play"}
         </span>
       </span>
-    </div>
+    </a>
   );
 }
 

@@ -13,6 +13,7 @@ const AUTH_PREFIXES = [
   "/onboarding",
   "/dashboard",
   "/waitlist",
+  "/smartlink",
 ] as const;
 
 export function SiteChrome({ children }: { children: React.ReactNode }) {
