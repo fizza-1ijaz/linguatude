@@ -107,7 +107,7 @@ export function ProgressStreakCalendar() {
             iconBg="bg-[#F3E8FF]"
             iconColor="text-[#7C3AED]"
             Icon={FlameIcon}
-            value={typeof streak === "number" ? `${streak} days` : "Not enough data"}
+            value={`${typeof streak === "number" ? streak : 0} days`}
             valueColor="text-[#141B2B]"
             label={
               typeof longest === "number"

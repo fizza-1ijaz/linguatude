@@ -7,6 +7,7 @@ import {
   maps,
   optionsOf,
   type LiveAnswer,
+  type McqMark,
 } from "@/lib/live-answer";
 import { loadItemImage } from "@/lib/item-media";
 import { issueItemAudio } from "@/lib/items";
@@ -20,6 +21,7 @@ export function LiveItemBody({
   onChange,
   mock,
   disabled,
+  mark,
 }: {
   item: ExamItem;
   examId: string;
@@ -27,6 +29,7 @@ export function LiveItemBody({
   onChange: (next: LiveAnswer) => void;
   mock?: boolean;
   disabled?: boolean;
+  mark?: McqMark | null;
 }) {
   const payload = item.payload;
   const [imageUrl, setImageUrl] = useState<string | null>(null);
@@ -90,6 +93,7 @@ export function LiveItemBody({
         answer={answer}
         onChange={onChange}
         disabled={disabled}
+        mark={mark}
       />
     </div>
   );
@@ -215,11 +219,13 @@ function AnswerFields({
   answer,
   onChange,
   disabled,
+  mark,
 }: {
   item: ExamItem;
   answer: LiveAnswer;
   onChange: (next: LiveAnswer) => void;
   disabled?: boolean;
+  mark?: McqMark | null;
 }) {
   const type = item.type;
   const p = item.payload;
@@ -271,11 +277,13 @@ function AnswerFields({
       <ul className="space-y-2">
         {options.map((opt) => {
           const on = answer.selected.includes(opt.id);
+          const right = Boolean(mark?.correctIds.includes(opt.id));
+          const marked = Boolean(mark);
           return (
             <li key={opt.id}>
               <button
                 type="button"
-                disabled={disabled}
+                disabled={disabled || marked}
                 onClick={() => {
                   if (single) onChange({ ...answer, selected: [opt.id] });
                   else {
@@ -285,10 +293,16 @@ function AnswerFields({
                     onChange({ ...answer, selected: next });
                   }
                 }}
-                className={`w-full rounded-xl border px-4 py-3 text-left text-sm ${
-                  on
-                    ? "border-[#2b5ce6] bg-[#EFF6FF] font-semibold text-[#1D4ED8]"
-                    : "border-[#E2E8F0] bg-white text-[#141B2B]"
+                className={`w-full rounded-xl border-2 px-4 py-3 text-left text-sm ${
+                  marked
+                    ? right
+                      ? "border-[#16A34A] bg-[#F0FDF4] font-semibold text-[#166534]"
+                      : on
+                        ? "border-[#DC2626] bg-[#FEF2F2] font-semibold text-[#991B1B]"
+                        : "border-[#E2E8F0] bg-white text-[#141B2B]"
+                    : on
+                      ? "border-[#2b5ce6] bg-[#EFF6FF] font-semibold text-[#1D4ED8]"
+                      : "border-[#E2E8F0] bg-white text-[#141B2B]"
                 }`}
               >
                 <span className="mr-2 font-bold uppercase">{opt.id}.</span>

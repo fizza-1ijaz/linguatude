@@ -89,6 +89,46 @@ const MULTI = new Set([
   "mcq_multiple_l",
 ]);
 
+const MCQ = new Set([
+  "reading_mcq_single",
+  "listening_mcq_single",
+  "mcq_single_r",
+  "mcq_single_l",
+  "reading_mcq_multiple",
+  "listening_mcq_multiple",
+  "mcq_multiple_r",
+  "mcq_multiple_l",
+]);
+
+export function isMcqType(type: string): boolean {
+  return MCQ.has(type);
+}
+
+export type McqMark = {
+  correctIds: string[];
+  score: number;
+  maxScore: number;
+  correct: boolean;
+};
+
+export function mcqMarkFromScores(
+  scores: Record<string, unknown> | null | undefined,
+): McqMark {
+  const correctIds = Array.isArray(scores?.correctIds)
+    ? scores.correctIds.filter((id): id is string => typeof id === "string")
+    : [];
+  const score = typeof scores?.score === "number" ? scores.score : 0;
+  const maxScore = typeof scores?.maxScore === "number" && scores.maxScore > 0
+    ? scores.maxScore
+    : 1;
+  return {
+    correctIds,
+    score,
+    maxScore,
+    correct: scores?.correct === true || score >= maxScore,
+  };
+}
+
 export function isAnswerComplete(item: ExamItem, answer: LiveAnswer): boolean {
   const type = item.type;
   if (kindForType(type) === "speaking") return true;

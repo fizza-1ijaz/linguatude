@@ -16,7 +16,7 @@ export function StreakChip({ examId }: { examId: string }) {
         setStreak(typeof n === "number" ? n : 0);
       })
       .catch(() => {
-        if (!cancelled) setStreak(null);
+        if (!cancelled) setStreak(0);
       });
     return () => {
       cancelled = true;
@@ -29,7 +29,7 @@ export function StreakChip({ examId }: { examId: string }) {
       className="inline-flex items-center gap-1.5 rounded-full bg-[#FFF7ED] px-3 py-1.5 text-sm font-semibold text-[#EA580C] ring-1 ring-[#FED7AA]/80"
     >
       <FlameIcon className="size-4 text-[#F97316]" />
-      {streak == null || streak === 0 ? "–" : `${streak} Day Streak`}
+      {`${streak ?? 0} Day Streak`}
     </Link>
   );
 }

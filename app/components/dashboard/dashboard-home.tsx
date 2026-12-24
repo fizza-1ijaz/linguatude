@@ -49,8 +49,8 @@ export function DashboardHome() {
   const [milestoneDays, setMilestoneDays] = useState<number | null>(null);
   const [goalProgress, setGoalProgress] = useState(0);
   const [testDate, setTestDate] = useState<string | null>(null);
-  const [streak, setStreak] = useState<number | null>(null);
-  const [level, setLevel] = useState("–");
+  const [streak, setStreak] = useState(0);
+  const [level, setLevel] = useState("0");
   const [dailyMinutes, setDailyMinutes] = useState<number | null>(null);
   const [planReady, setPlanReady] = useState(false);
   const [queue, setQueue] = useState<
@@ -137,8 +137,8 @@ export function DashboardHome() {
 
   useEffect(() => {
     if (!user?.uid) {
-      setStreak(null);
-      setLevel("–");
+      setStreak(0);
+      setLevel("0");
       return;
     }
     let cancelled = false;
@@ -154,12 +154,13 @@ export function DashboardHome() {
         if (cancelled) return;
         const n = agg?.streak?.current;
         setStreak(typeof n === "number" ? n : 0);
-        setLevel(estimateLabel(overall));
+        const label = estimateLabel(overall);
+        setLevel(label === "Not enough data" ? "0" : label);
       })
       .catch(() => {
         if (!cancelled) {
-          setStreak(null);
-          setLevel("–");
+          setStreak(0);
+          setLevel("0");
         }
       });
     return () => {
@@ -240,9 +241,7 @@ export function DashboardHome() {
               className="inline-flex items-center gap-1.5 rounded-full bg-[#FFF7ED] px-2.5 py-1.5 text-[13px] font-semibold text-[#EA580C] ring-1 ring-[#FED7AA]/80"
             >
               <FlameIcon className="size-3.5 text-[#F97316]" />
-              {streak == null || streak === 0
-                ? "–"
-                : `${streak} Day Streak`}
+              {`${streak ?? 0} Day Streak`}
             </Link>
             <NotificationBellButton />
           </div>
@@ -470,7 +469,7 @@ export function DashboardHome() {
                 <StatCell
                   icon={<FlameIcon className="size-4 text-[#F97316]" />}
                   iconBg="bg-[#FFF7ED]"
-                  value={streak == null || streak === 0 ? "–" : String(streak)}
+                  value={String(streak ?? 0)}
                   label="STREAK"
                 />
                 <StatCell

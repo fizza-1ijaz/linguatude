@@ -5,13 +5,17 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { DashboardShell } from "@/app/components/dashboard/dashboard-shell";
 import { LiveItemBody } from "@/app/components/dashboard/live-item-body";
+import { McqMarkPopup } from "@/app/components/dashboard/mcq-mark-popup";
 import { loadMockItem } from "@/app/components/dashboard/live-practice-screen";
 import type { ExamItem } from "@/lib/diagnostic";
 import {
   buildResponse,
   emptyAnswer,
   isAnswerComplete,
+  isMcqType,
+  mcqMarkFromScores,
   type LiveAnswer,
+  type McqMark,
 } from "@/lib/live-answer";
 import { kindForType } from "@/lib/practice-catalog";
 import {
@@ -19,7 +23,7 @@ import {
   findActiveMockSessionId,
   type MockSessionView,
 } from "@/lib/mock";
-import { saveMockWriting, submitAndScoreText } from "@/lib/attempts";
+import { saveMockWriting, submitAndScoreText, waitForAttempt } from "@/lib/attempts";
 import {
   startSpeakingRecorder,
   submitSpeakingRecording,
@@ -56,6 +60,7 @@ export function MockLiveRunner() {
   const [itemAttempt, setItemAttempt] = useState(0);
   const recorderRef = useRef<RecorderHandle | null>(null);
   const loadedId = useRef<string | null>(null);
+  const [mcqMark, setMcqMark] = useState<McqMark | null>(null);
 
   const refresh = useCallback(async (sessionId: string) => {
     const next = await advanceMockState(sessionId, "sync");
@@ -130,6 +135,7 @@ export function MockLiveRunner() {
         if (cancelled) return;
         setItem(loaded);
         setAnswer(emptyAnswer(loaded));
+        setMcqMark(null);
         setItemFailed(!loaded);
       })
       .catch(() => {
@@ -196,13 +202,21 @@ export function MockLiveRunner() {
           response: buildResponse(item, answer),
         });
       } else {
-        await submitAndScoreText({
+        const attemptId = await submitAndScoreText({
           examId: session.examId,
           itemId: item.id,
           mode: "mock",
           sessionId: session.sessionId,
           response: buildResponse(item, answer),
         });
+        if (isMcqType(item.type)) {
+          const scored = await waitForAttempt(attemptId, 60000);
+          if (scored.status === "failed") {
+            throw new Error(scored.error || "This answer could not be scored.");
+          }
+          setMcqMark(mcqMarkFromScores(scored.scores));
+          return;
+        }
       }
       await advanceAfterAnswer();
     } catch (err) {
@@ -255,7 +269,7 @@ export function MockLiveRunner() {
       contentBgClassName="bg-white"
       mainClassName="flex flex-1 flex-col px-4 py-5 sm:px-6"
     >
-      <div className="mx-auto w-full max-w-3xl space-y-4 pb-10">
+      <div className={`mx-auto w-full max-w-3xl space-y-4 ${mcqMark ? "pb-28" : "pb-10"}`}>
         <div className="flex items-center justify-between gap-3">
           <p className="text-sm font-semibold text-[#141B2B]">
             {session
@@ -348,7 +362,8 @@ export function MockLiveRunner() {
               answer={answer}
               onChange={setAnswer}
               mock
-              disabled={busy || recording}
+              disabled={busy || recording || Boolean(mcqMark)}
+              mark={mcqMark}
             />
             {kind === "speaking" ? (
               !recording ? (
@@ -369,7 +384,7 @@ export function MockLiveRunner() {
                   Stop and save
                 </button>
               )
-            ) : (
+            ) : !mcqMark ? (
               <button
                 type="button"
                 disabled={busy || !isAnswerComplete(item, answer)}
@@ -378,8 +393,18 @@ export function MockLiveRunner() {
               >
                 {busy ? "Saving…" : "Save and continue"}
               </button>
-            )}
+            ) : null}
           </>
+        ) : null}
+        {mcqMark ? (
+          <McqMarkPopup
+            mark={mcqMark}
+            nextLabel="Next question"
+            onNext={() => {
+              setMcqMark(null);
+              void advanceAfterAnswer();
+            }}
+          />
         ) : null}
 
         {!session && !error ? (

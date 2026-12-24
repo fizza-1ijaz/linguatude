@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { DashboardShell } from "@/app/components/dashboard/dashboard-shell";
 import { LiveItemBody } from "@/app/components/dashboard/live-item-body";
+import { McqMarkPopup } from "@/app/components/dashboard/mcq-mark-popup";
 import { useDashboardExam } from "@/app/components/dashboard/use-dashboard-exam";
 import { fetchExamItem, type ExamItem } from "@/lib/diagnostic";
 import { toDashboardExamId } from "@/lib/exam-ids";
@@ -12,6 +13,8 @@ import {
   buildResponse,
   emptyAnswer,
   isAnswerComplete,
+  isMcqType,
+  mcqMarkFromScores,
   type LiveAnswer,
 } from "@/lib/live-answer";
 import { kindForType, taskForType } from "@/lib/practice-catalog";
@@ -168,6 +171,14 @@ export function LivePracticeScreen({
   }
 
   const scores = result?.scores ?? null;
+  const mcq = Boolean(item && isMcqType(item.type));
+  const mcqMarked = Boolean(mcq && result && result.status === "scored");
+  const mcqMark = mcqMarked ? mcqMarkFromScores(scores) : null;
+
+  function goNext() {
+    if (result && onFinished) onFinished(result);
+    else void load();
+  }
 
   return (
     <DashboardShell
@@ -184,7 +195,7 @@ export function LivePracticeScreen({
         </Link>
       }
     >
-      <div className="mx-auto w-full max-w-3xl space-y-4 pb-10">
+      <div className={`mx-auto w-full max-w-3xl space-y-4 ${mcqMarked ? "pb-28" : "pb-10"}`}>
         {loading ? (
           <p className="text-sm text-[#64748B]">Loading your question…</p>
         ) : null}
@@ -203,14 +214,15 @@ export function LivePracticeScreen({
             </p>
           </div>
         ) : null}
-        {item && !result ? (
+        {item && (!result || mcqMarked) ? (
           <>
             <LiveItemBody
               item={item}
               examId={examId}
               answer={answer}
               onChange={setAnswer}
-              disabled={busy || recording}
+              disabled={busy || recording || mcqMarked}
+              mark={mcqMark}
             />
             {kind === "speaking" ? (
               <div className="flex flex-wrap gap-3">
@@ -233,7 +245,7 @@ export function LivePracticeScreen({
                   </button>
                 )}
               </div>
-            ) : (
+            ) : !mcqMarked ? (
               <button
                 type="button"
                 disabled={busy || !isAnswerComplete(item, answer)}
@@ -242,23 +254,27 @@ export function LivePracticeScreen({
               >
                 {busy ? "Marking…" : "Submit answer"}
               </button>
-            )}
+            ) : null}
           </>
         ) : null}
-        {result && scores && !hideScore ? (
+        {result && scores && !hideScore && !mcqMarked ? (
           <ScoreCard scores={scores} status={result.status} />
         ) : null}
-        {result ? (
+        {result && !mcqMarked ? (
           <button
             type="button"
-            onClick={() => {
-              if (onFinished) onFinished(result);
-              else void load();
-            }}
+            onClick={goNext}
             className="inline-flex h-11 items-center rounded-xl border border-[#2b5ce6] px-5 text-sm font-semibold text-[#2b5ce6]"
           >
             {continueLabel ?? "Next question"}
           </button>
+        ) : null}
+        {mcqMark ? (
+          <McqMarkPopup
+            mark={mcqMark}
+            nextLabel={continueLabel ?? "Next question"}
+            onNext={goNext}
+          />
         ) : null}
         {!item && !loading ? (
           <button
