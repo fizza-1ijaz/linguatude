@@ -9,13 +9,14 @@ import {
   ScoreTrack,
 } from "@/app/components/dashboard/progress-shared";
 import { useDashboardExam } from "@/app/components/dashboard/use-dashboard-exam";
+import { useLearnerExamId } from "@/app/components/dashboard/use-learner-exam-id";
 import {
   estimateLabel,
   getAggregates,
+  getOverallLevelEstimate,
   type LearnerAggregates,
   type SkillEstimate,
 } from "@/lib/aggregates";
-import { toDashboardExamId } from "@/lib/exam-ids";
 
 const SKILL_META = [
   {
@@ -66,8 +67,9 @@ function skillDisplay(est: SkillEstimate | undefined): string {
 
 export function ProgressDashboard() {
   const exam = useDashboardExam();
-  const examId = toDashboardExamId(exam);
+  const examId = useLearnerExamId(exam);
   const [agg, setAgg] = useState<LearnerAggregates | null>(null);
+  const [overall, setOverall] = useState<SkillEstimate | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -75,10 +77,19 @@ export function ProgressDashboard() {
     void (async () => {
       setLoading(true);
       try {
-        const data = await getAggregates(examId);
-        if (!cancelled) setAgg(data);
+        const [data, level] = await Promise.all([
+          getAggregates(examId),
+          getOverallLevelEstimate(examId),
+        ]);
+        if (!cancelled) {
+          setAgg(data);
+          setOverall(level);
+        }
       } catch {
-        if (!cancelled) setAgg(null);
+        if (!cancelled) {
+          setAgg(null);
+          setOverall(null);
+        }
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -88,7 +99,7 @@ export function ProgressDashboard() {
     };
   }, [examId]);
 
-  const overallLabel = estimateLabel(agg?.estimates?.overall);
+  const overallLabel = estimateLabel(overall);
   const itemsDone = Object.values(agg?.typeMastery ?? {}).reduce(
     (sum, t) => sum + (t.attempts ?? 0),
     0,

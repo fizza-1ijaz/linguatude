@@ -14,12 +14,12 @@ import {
   listScoredAttempts,
   type HistoryAttempt,
 } from "@/lib/attempt-history";
-import { toDashboardExamId } from "@/lib/exam-ids";
+import { useLearnerExamId } from "@/app/components/dashboard/use-learner-exam-id";
 import { taskForType } from "@/lib/practice-catalog";
 
 export function SpeakHome() {
   const exam = useDashboardExam();
-  const examId = toDashboardExamId(exam);
+  const examId = useLearnerExamId(exam);
   const noun = scoreNoun(exam);
   const [estimate, setEstimate] = useState("Not enough data");
   const [streak, setStreak] = useState<number | null>(null);
@@ -54,7 +54,7 @@ export function SpeakHome() {
             className="inline-flex items-center gap-1.5 rounded-full bg-[#FFF7ED] px-3 py-1.5 text-sm font-semibold text-[#EA580C] ring-1 ring-[#FED7AA]/80"
           >
             <FlameIcon className="size-4 text-[#F97316]" />
-            {streak == null ? "Streak" : `${streak} Day Streak`}
+            {streak == null || streak === 0 ? "–" : `${streak} Day Streak`}
           </Link>
           <NotificationBellButton />
         </div>

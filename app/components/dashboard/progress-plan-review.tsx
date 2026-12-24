@@ -9,8 +9,8 @@ import {
   PteBadge,
 } from "@/app/components/dashboard/progress-shared";
 import { useDashboardExam } from "@/app/components/dashboard/use-dashboard-exam";
-import { toDashboardExamId } from "@/lib/exam-ids";
-import { getStudyPlan, type StudyPlanInfo } from "@/lib/plan";
+import { useLearnerExamId } from "@/app/components/dashboard/use-learner-exam-id";
+import { getDailyGoalMinutes, getStudyPlan, type StudyPlanInfo } from "@/lib/plan";
 import { practiceHref, queueTaskTitle } from "@/lib/practice-catalog";
 
 const DAY_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
@@ -40,17 +40,23 @@ const TONE = {
 
 export function ProgressPlanReview() {
   const exam = useDashboardExam();
-  const examId = toDashboardExamId(exam);
+  const examId = useLearnerExamId(exam);
   const [plan, setPlan] = useState<StudyPlanInfo | null>(null);
+  const [goalMinutes, setGoalMinutes] = useState<number | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-    void getStudyPlan(examId)
-      .then((p) => {
-        if (!cancelled) setPlan(p);
+    void Promise.all([getStudyPlan(examId), getDailyGoalMinutes(examId)])
+      .then(([p, minutes]) => {
+        if (cancelled) return;
+        setPlan(p);
+        setGoalMinutes(minutes);
       })
       .catch(() => {
-        if (!cancelled) setPlan(null);
+        if (!cancelled) {
+          setPlan(null);
+          setGoalMinutes(null);
+        }
       });
     return () => {
       cancelled = true;
@@ -64,7 +70,7 @@ export function ProgressPlanReview() {
         year: "numeric",
       })
     : "Not set";
-  const minutes = plan?.dailyMinutes ?? 30;
+  const minutes = goalMinutes;
   const daysLabel =
     plan?.studyDays && plan.studyDays.length
       ? plan.studyDays
@@ -94,7 +100,7 @@ export function ProgressPlanReview() {
             </span>
             <div>
               <p className="font-bold text-[#141B2B]">
-                {minutes} min/day · {daysLabel}
+                {minutes ? `${minutes} min/day` : "Daily goal not set"} · {daysLabel}
               </p>
               <p className="text-sm text-[#64748B]">
                 Focus: {plan?.focusPreference ?? "auto"}. Edit anytime to rebuild

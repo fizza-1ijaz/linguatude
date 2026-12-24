@@ -1,5 +1,13 @@
-import { doc, getDoc, onSnapshot, type Unsubscribe } from "firebase/firestore";
+import {
+  collection,
+  doc,
+  getDoc,
+  getDocs,
+  onSnapshot,
+  type Unsubscribe,
+} from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
+import { learnerExamIds } from "@/lib/exam-ids";
 
 export type SkillEstimate = {
   low: number;
@@ -25,18 +33,25 @@ export type LearnerAggregates = {
   };
 };
 
+function asNumber(value: unknown): number | null {
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  if (typeof value === "string" && value.trim()) {
+    const n = Number(value);
+    return Number.isFinite(n) ? n : null;
+  }
+  return null;
+}
+
 function asEstimate(raw: unknown): SkillEstimate | undefined {
   if (typeof raw !== "object" || raw === null) return undefined;
-  const low = (raw as { low?: unknown }).low;
-  const high = (raw as { high?: unknown }).high;
-  if (typeof low !== "number" || typeof high !== "number") return undefined;
+  const low = asNumber((raw as { low?: unknown }).low);
+  const high = asNumber((raw as { high?: unknown }).high);
+  if (low == null || high == null) return undefined;
+  const basis = asNumber((raw as { itemsBasis?: unknown }).itemsBasis);
   return {
     low,
     high,
-    itemsBasis:
-      typeof (raw as { itemsBasis?: unknown }).itemsBasis === "number"
-        ? (raw as { itemsBasis: number }).itemsBasis
-        : undefined,
+    itemsBasis: basis == null ? undefined : basis,
     source:
       typeof (raw as { source?: unknown }).source === "string"
         ? (raw as { source: string }).source
@@ -73,7 +88,14 @@ export function parseAggregates(data: Record<string, unknown>): LearnerAggregate
         : undefined,
     streak:
       typeof data.streak === "object" && data.streak !== null
-        ? (data.streak as LearnerAggregates["streak"])
+        ? {
+            current: asNumber((data.streak as { current?: unknown }).current) ?? undefined,
+            longest: asNumber((data.streak as { longest?: unknown }).longest) ?? undefined,
+            lastStudyDay:
+              typeof (data.streak as { lastStudyDay?: unknown }).lastStudyDay === "string"
+                ? (data.streak as { lastStudyDay: string }).lastStudyDay
+                : undefined,
+          }
         : undefined,
   };
 }
@@ -105,14 +127,58 @@ export function estimateLabel(
   return formatEstimateNumber(est.low, digits);
 }
 
+async function readAggregatesDoc(
+  examId: string,
+  uid: string,
+): Promise<LearnerAggregates | null> {
+  const snap = await getDoc(doc(db, "users", uid, "aggregates", examId));
+  if (!snap.exists()) return null;
+  return parseAggregates(snap.data() as Record<string, unknown>);
+}
+
 export async function getAggregates(
   examId: string,
   uid = auth.currentUser?.uid,
 ): Promise<LearnerAggregates | null> {
   if (!uid) return null;
-  const snap = await getDoc(doc(db, "users", uid, "aggregates", examId));
-  if (!snap.exists()) return null;
-  return parseAggregates(snap.data() as Record<string, unknown>);
+  for (const id of learnerExamIds(examId)) {
+    const agg = await readAggregatesDoc(id, uid);
+    if (agg) return agg;
+  }
+  return null;
+}
+
+function completedAtMs(value: unknown): number {
+  if (value && typeof value === "object" && "toMillis" in value) {
+    const toMillis = (value as { toMillis?: () => number }).toMillis;
+    if (typeof toMillis === "function") return toMillis.call(value);
+  }
+  return 0;
+}
+
+/** Overall estimate from aggregates, then the latest completed diagnostic. */
+export async function getOverallLevelEstimate(
+  examId: string,
+  uid = auth.currentUser?.uid,
+): Promise<SkillEstimate | null> {
+  if (!uid) return null;
+  const agg = await getAggregates(examId, uid);
+  if (agg?.estimates?.overall) return agg.estimates.overall;
+  const ids = new Set(learnerExamIds(examId));
+  const snap = await getDocs(collection(db, "users", uid, "diagnostics"));
+  let best: { at: number; estimate: SkillEstimate } | null = null;
+  for (const row of snap.docs) {
+    const data = row.data() as Record<string, unknown>;
+    if (typeof data.examId !== "string" || !ids.has(data.examId)) continue;
+    if (data.status !== "completed") continue;
+    const result = data.result;
+    if (typeof result !== "object" || result === null) continue;
+    const estimate = asEstimate((result as { overall?: unknown }).overall);
+    if (!estimate) continue;
+    const at = completedAtMs(data.completedAt);
+    if (!best || at >= best.at) best = { at, estimate };
+  }
+  return best?.estimate ?? null;
 }
 
 export function watchAggregates(

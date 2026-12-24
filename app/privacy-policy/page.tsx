@@ -4,7 +4,7 @@ import { PrivacyPolicyPageShell } from "@/app/components/privacy-page-content";
 export const metadata: Metadata = {
   title: "Privacy Policy | Linguatude",
   description:
-    "Interim Privacy Policy for the Linguatude Coming Soon website. Operated by Skyen Systems Pty Ltd. Version 17 November 2026.",
+    "Linguatude Privacy Policy. How we collect, use and share account, practice and AI scoring information. Last updated 20 December 2026.",
   alternates: { canonical: "/privacy-policy" },
 };
 

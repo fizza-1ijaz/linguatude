@@ -7,7 +7,7 @@ const SECTIONS = [
   },
   {
     title: "2. Description of Services",
-    body: "Linguatude provides AI-powered practice and feedback for PTE and IELTS preparation. Our services include practice tests, scoring estimates, study plans and related features.",
+    body: "Linguatude provides AI-powered practice and feedback for PTE and IELTS preparation. Our services include practice tests, scoring estimates, study plans and related features. Premium is offered as monthly or 3-month subscriptions, per exam. Website subscriptions are billed by Stripe. App subscriptions are billed by the Apple App Store or Google Play. Prices are shown before you buy, and subscriptions renew until you cancel.",
   },
   {
     title: "3. User Responsibilities",
@@ -46,7 +46,7 @@ export function TermsPageContent() {
               </h1>
 
               <p className="mt-4 text-lg font-bold leading-6 text-[#6b7280] sm:text-xl">
-                Last updated 23 Jul 2026
+                Last updated 20 December 2026
               </p>
 
             </div>

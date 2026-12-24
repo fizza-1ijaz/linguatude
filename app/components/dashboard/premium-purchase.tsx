@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { CurrencySelect, usePriceCurrency } from "@/app/components/currency-select";
 import { DashboardShell } from "@/app/components/dashboard/dashboard-shell";
+import { LegalLinksRow } from "@/app/components/legal-links-row";
 import { useDashboardExam } from "@/app/components/dashboard/use-dashboard-exam";
 import { useExamEntitlement } from "@/app/components/dashboard/use-exam-entitlement";
 import { entitlementLabel, hasPremiumAccess } from "@/lib/entitlements";
@@ -201,6 +202,8 @@ export function PremiumPurchase() {
           <SparkleIcon />
           Start 7-Day Free Trial
         </Link>
+
+        <LegalLinksRow className="mt-3" />
 
         <p className="mt-3 max-w-md text-center text-xs leading-5 text-[#94A3B8]">
           Then {plan === "quarterly" ? `${quarterlyLaunch}/3 months` : `${monthlyLaunch}/month`}. Cancel before{" "}

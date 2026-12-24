@@ -32,15 +32,16 @@ export function SocialAuthButtons({ mode }: Props) {
       const isNew =
         cred.user.metadata.creationTime === cred.user.metadata.lastSignInTime;
       const next = new URLSearchParams(window.location.search).get("next");
-      if (next && next.startsWith("/") && !next.startsWith("//") && !(mode === "signup" || isNew)) {
-        router.push(next);
-      } else if (mode === "signup" || isNew) {
+      if (mode === "signup" && isNew) {
         router.push("/onboarding");
+      } else if (next && next.startsWith("/") && !next.startsWith("//")) {
+        router.push(next);
       } else {
         router.push(await postAuthPath());
       }
     } catch (err) {
-      setError(mapAuthError(err));
+      const message = mapAuthError(err);
+      setError(message || null);
       setBusy(null);
     }
   }

@@ -3,7 +3,7 @@
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { useAuth } from "@/app/components/auth-provider";
-import { hasCompletedOnboardingWorkspace } from "@/lib/onboarding-answers";
+import { readOnboardingStatus } from "@/lib/onboarding-answers";
 import { getUserProfile } from "@/lib/user-profile";
 
 export function RequireOnboarding({ children }: { children: ReactNode }) {
@@ -20,20 +20,31 @@ export function RequireOnboarding({ children }: { children: ReactNode }) {
     }
     let cancelled = false;
     void (async () => {
-      try {
-        const done = await hasCompletedOnboardingWorkspace(user.uid);
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        const status = await readOnboardingStatus(user.uid);
         if (cancelled) return;
-        if (!done) {
-          const profile = await getUserProfile(user.uid);
-          if (profile?.onboardingComplete !== true) {
-            router.replace("/onboarding");
-            return;
-          }
+        if (status === "complete") {
+          setReady(true);
+          return;
         }
-        setReady(true);
-      } catch {
-        if (!cancelled) setReady(true);
+        if (status === "incomplete") {
+          try {
+            const profile = await getUserProfile(user.uid);
+            if (profile?.onboardingComplete === true) {
+              if (!cancelled) setReady(true);
+              return;
+            }
+          } catch {
+            /* profile flag is optional */
+          }
+          if (!cancelled) router.replace("/onboarding");
+          return;
+        }
+        await new Promise((resolve) => window.setTimeout(resolve, 800 * (attempt + 1)));
       }
+      // The account could not be read. Keep a returning learner on the dashboard
+      // instead of sending them through onboarding again.
+      if (!cancelled) setReady(true);
     })();
     return () => {
       cancelled = true;

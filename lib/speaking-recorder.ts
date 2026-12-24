@@ -66,6 +66,8 @@ export async function submitSpeakingRecording(input: {
   mode?: string;
   sessionId?: string;
 }): Promise<string> {
+  const { requireAiConsent } = await import("@/lib/ai-consent");
+  await requireAiConsent();
   const { createSpeakingAttempt, uploadSpeakingAudioForAttempt } = await import(
     "@/lib/attempts"
   );

@@ -13,6 +13,21 @@ export function toDashboardExamId(exam: DashboardExam): string {
   return exam === "pte" ? "pte" : "ielts_ac";
 }
 
+export function dashboardExamFromActive(
+  active: string | null | undefined,
+): DashboardExam | null {
+  if (active === "pte") return "pte";
+  if (active === "ielts_ac" || active === "ielts_gt") return "ielts";
+  return null;
+}
+
+/** Preferred learner-doc ids. Academic is first; General Training is the older IELTS id. */
+export function learnerExamIds(examId: string): string[] {
+  if (examId === "ielts_gt") return ["ielts_gt", "ielts_ac"];
+  if (examId === "ielts_ac") return ["ielts_ac", "ielts_gt"];
+  return [examId];
+}
+
 export function fromExamId(examId: string): Exclude<ExamChoice, null | "ukvi"> {
   return examId === "pte" ? "pte" : "academic";
 }

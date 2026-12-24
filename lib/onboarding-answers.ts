@@ -160,22 +160,65 @@ export async function markWorkspaceOnboardingCompleteAsync(
   await saveWorkspace(examId, { onboardingComplete: true });
 }
 
+const ONBOARDING_EXAMS = ["ielts_ac", "ielts_gt", "pte"] as const;
+
+export type OnboardingStatus = "complete" | "incomplete" | "unknown";
+
+async function workspaceComplete(uid: string, examId: string): Promise<boolean> {
+  const snap = await getDoc(doc(db, "users", uid, "workspaces", examId));
+  return snap.exists() && snap.data()?.onboardingComplete === true;
+}
+
+async function planExists(uid: string, examId: string): Promise<boolean> {
+  const snap = await getDoc(doc(db, "users", uid, "plans", examId));
+  return snap.exists();
+}
+
+/**
+ * A learner has finished onboarding when any exam workspace says so, or when
+ * a study plan already exists (the plan is created only after onboarding).
+ * A failed read is "unknown", so a returning learner is not treated as new.
+ */
+export async function readOnboardingStatus(
+  uid = auth.currentUser?.uid,
+): Promise<OnboardingStatus> {
+  if (!uid) return "incomplete";
+  try {
+    for (const examId of ONBOARDING_EXAMS) {
+      if (await workspaceComplete(uid, examId)) return "complete";
+    }
+    const listed = await getDocs(collection(db, "users", uid, "workspaces"));
+    for (const row of listed.docs) {
+      if (row.data()?.onboardingComplete === true) return "complete";
+    }
+    for (const examId of ONBOARDING_EXAMS) {
+      if (await planExists(uid, examId)) {
+        try {
+          await setDoc(
+            doc(db, "users", uid, "workspaces", examId),
+            { onboardingComplete: true, updatedAt: serverTimestamp() },
+            { merge: true },
+          );
+        } catch {
+          /* the plan is enough to let them into the dashboard */
+        }
+        return "complete";
+      }
+    }
+    return "incomplete";
+  } catch {
+    return "unknown";
+  }
+}
+
 /**
  * True when any exam workspace is marked complete (mobile + web source of truth).
+ * A read failure is not treated as incomplete.
  */
 export async function hasCompletedOnboardingWorkspace(
   uid = auth.currentUser?.uid,
 ): Promise<boolean> {
-  if (!uid) return false;
-  try {
-    const snap = await getDocs(collection(db, "users", uid, "workspaces"));
-    for (const d of snap.docs) {
-      if (d.data()?.onboardingComplete === true) return true;
-    }
-  } catch {
-    return false;
-  }
-  return false;
+  return (await readOnboardingStatus(uid)) === "complete";
 }
 
 export async function switchActiveExam(exam: ExamChoice): Promise<void> {

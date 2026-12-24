@@ -51,11 +51,9 @@ export function OnboardingExamStep() {
       return;
     }
     void import("@/lib/onboarding-answers")
-      .then(({ hasCompletedOnboardingWorkspace }) =>
-        hasCompletedOnboardingWorkspace(),
-      )
-      .then((done) => {
-        if (done) router.replace("/dashboard");
+      .then(({ readOnboardingStatus }) => readOnboardingStatus())
+      .then((status) => {
+        if (status === "complete") router.replace("/dashboard");
       })
       .catch(() => {
         /* stay on onboarding */

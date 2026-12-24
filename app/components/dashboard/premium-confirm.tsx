@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useState, type ReactNode } from "react";
 import { CurrencySelect, usePriceCurrency } from "@/app/components/currency-select";
 import { DashboardShell } from "@/app/components/dashboard/dashboard-shell";
+import { LegalLinksRow } from "@/app/components/legal-links-row";
 import { startStripeCheckout } from "@/lib/functions-billing";
 import { formatLaunchPrice, formatRegularPrice } from "@/lib/pricing";
 
@@ -161,6 +162,8 @@ function PremiumConfirmInner() {
           <LockTiny />
           {busy ? "Redirecting to Stripe…" : "Confirm & Add Payment Method"}
         </button>
+
+        <LegalLinksRow className="mt-4" />
 
         <Link
           href="/dashboard/premium"

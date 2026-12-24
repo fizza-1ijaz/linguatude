@@ -77,12 +77,20 @@ function asSkillRange(raw: unknown): SkillRange | null {
   if (typeof raw !== "object" || raw === null) return null;
   const low = (raw as { low?: unknown }).low;
   const high = (raw as { high?: unknown }).high;
-  if (typeof low !== "number" || typeof high !== "number") return null;
+  const lowN = typeof low === "number" ? low : typeof low === "string" ? Number(low) : NaN;
+  const highN = typeof high === "number" ? high : typeof high === "string" ? Number(high) : NaN;
+  if (!Number.isFinite(lowN) || !Number.isFinite(highN)) return null;
   const itemsBasis = (raw as { itemsBasis?: unknown }).itemsBasis;
+  const basisN =
+    typeof itemsBasis === "number"
+      ? itemsBasis
+      : typeof itemsBasis === "string"
+        ? Number(itemsBasis)
+        : 0;
   return {
-    low,
-    high,
-    itemsBasis: typeof itemsBasis === "number" ? itemsBasis : 0,
+    low: lowN,
+    high: highN,
+    itemsBasis: Number.isFinite(basisN) ? basisN : 0,
   };
 }
 
@@ -182,7 +190,11 @@ export function parseStudyPlan(
   return {
     mode: map.mode === "goal" ? "goal" : "general",
     dailyMinutes:
-      typeof map.dailyMinutes === "number" ? map.dailyMinutes : null,
+      typeof map.dailyMinutes === "number" && map.dailyMinutes > 0
+        ? map.dailyMinutes
+        : typeof map.dailyMinutes === "string" && Number(map.dailyMinutes) > 0
+          ? Number(map.dailyMinutes)
+          : null,
     studyDays: Array.isArray(map.studyDays)
       ? map.studyDays.filter((d): d is number => typeof d === "number")
       : null,

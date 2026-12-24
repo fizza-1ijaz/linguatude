@@ -274,6 +274,10 @@ export function DiagnosticSessionProvider({
     async (skill: string, response: Record<string, unknown>) => {
       const sec = section(skill);
       if (!sec || !user?.uid || !run?.id || !isLive) return false;
+      if (skill === "writing") {
+        const { ensureAiConsent } = await import("@/lib/ai-consent");
+        if (!(await ensureAiConsent())) return false;
+      }
       try {
         await createDiagnosticAttempt({
           attemptId: newAttemptId(),
@@ -311,6 +315,8 @@ export function DiagnosticSessionProvider({
     async (blob: Blob, durationMs: number) => {
       const sec = section("speaking");
       if (!sec || !user?.uid || !run?.id || !isLive) return false;
+      const { ensureAiConsent } = await import("@/lib/ai-consent");
+      if (!(await ensureAiConsent())) return false;
       const attemptId = newAttemptId();
       try {
         const path = await uploadSpeakingAudio(attemptId, blob);

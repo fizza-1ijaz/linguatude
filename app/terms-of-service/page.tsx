@@ -5,7 +5,7 @@ import { TermsPageContent } from "@/app/components/terms-page-content";
 export const metadata: Metadata = {
   title: "Terms of Service | Linguatude",
   description:
-    "Linguatude Terms of Service. AI practice scores are estimates — not official Pearson or IELTS results. Last updated 23 Jul 2026.",
+    "Linguatude Terms of Service. AI practice scores are estimates — not official Pearson or IELTS results. Last updated 20 December 2026.",
   alternates: { canonical: "/terms-of-service" },
 };
 

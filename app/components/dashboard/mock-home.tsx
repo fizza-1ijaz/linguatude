@@ -82,6 +82,8 @@ export function MockHome() {
 
   async function startMock(kind: "quick" | "full") {
     if (starting) return;
+    const { ensureAiConsent } = await import("@/lib/ai-consent");
+    if (!(await ensureAiConsent())) return;
     setStarting(true);
     setError(null);
     setNeedPremium(false);
@@ -120,12 +122,16 @@ export function MockHome() {
 
   function resumeActive() {
     if (!activeId) return;
-    try {
-      window.sessionStorage.setItem(MOCK_SESSION_KEY, activeId);
-    } catch {
-      /* ignore */
-    }
-    router.push("/dashboard/mock/listening");
+    void (async () => {
+      const { ensureAiConsent } = await import("@/lib/ai-consent");
+      if (!(await ensureAiConsent())) return;
+      try {
+        window.sessionStorage.setItem(MOCK_SESSION_KEY, activeId);
+      } catch {
+        /* ignore */
+      }
+      router.push("/dashboard/mock/listening");
+    })();
   }
 
   const last = history[0];

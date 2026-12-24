@@ -13,13 +13,21 @@ import {
   PteBadge,
 } from "@/app/components/dashboard/progress-shared";
 import { useDashboardExam } from "@/app/components/dashboard/use-dashboard-exam";
-import { toDashboardExamId } from "@/lib/exam-ids";
+import { useLearnerExamId } from "@/app/components/dashboard/use-learner-exam-id";
+import { learnerExamIds } from "@/lib/exam-ids";
 
 type HistoryPoint = { date: string; score: number; kind: "drill" | "mock" };
 
+function scoreChangeLabel(points: HistoryPoint[]): string {
+  if (points.length < 2) return "—";
+  const delta = points[points.length - 1].score - points[0].score;
+  const rounded = Math.round(delta * 10) / 10;
+  return `${rounded > 0 ? "+" : ""}${rounded}`;
+}
+
 export function ProgressScoreHistory() {
   const exam = useDashboardExam();
-  const examId = toDashboardExamId(exam);
+  const examId = useLearnerExamId(exam);
   const chartH = 180;
   const min = exam === "pte" ? 10 : 0;
   const max = exam === "pte" ? 90 : 9;
@@ -37,16 +45,31 @@ export function ProgressScoreHistory() {
       kind: "drill" | "mock";
     }>
   >([]);
+  const [loaded, setLoaded] = useState(false);
+  const [target, setTarget] = useState<number | null>(null);
 
   useEffect(() => {
     const uid = auth.currentUser?.uid;
-    if (!uid) return;
+    if (!uid) {
+      setLoaded(true);
+      return;
+    }
+    void import("@/lib/plan").then(({ getStudyPlan }) =>
+      getStudyPlan(examId, uid).then((plan) => {
+        setTarget(typeof plan?.targetOverall === "number" ? plan.targetOverall : null);
+      }),
+    );
     void getDocs(query(collection(db, "attempts"), where("uid", "==", uid))).then(
       (snap) => {
         const rows = snap.docs
           .map((docSnap) => {
             const data = docSnap.data();
-            if (data.examId !== examId) return null;
+            if (
+              typeof data.examId !== "string" ||
+              !learnerExamIds(examId).includes(data.examId)
+            ) {
+              return null;
+            }
             const scores = (data.scores ?? {}) as Record<string, unknown>;
             const score =
               typeof scores.overall === "number"
@@ -76,8 +99,9 @@ export function ProgressScoreHistory() {
           .sort((a, b) => a.at - b.at);
         setPoints(rows.slice(-8).map((row) => ({ date: row.date, score: row.score, kind: row.kind })));
         setRecent(rows.slice(-6).reverse());
+        setLoaded(true);
       },
-    );
+    ).catch(() => setLoaded(true));
   }, [examId]);
 
   return (
@@ -104,6 +128,34 @@ export function ProgressScoreHistory() {
           These are AI-estimated practice scores, not official PTE results.
         </InfoBanner>
 
+        {loaded && POINTS.length === 0 ? (
+          <section className="rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-sm">
+            <p className="text-base font-bold text-[#141B2B]">
+              No {exam === "pte" ? "score" : "band"} yet
+            </p>
+            {target != null ? (
+              <p className="mt-2 text-sm font-semibold text-[#141B2B]">
+                Target {target}
+              </p>
+            ) : null}
+            <p className="mt-1 text-sm leading-6 text-[#64748B]">
+              Finish a scored practice or the diagnostic test to see your estimated{" "}
+              {exam === "pte" ? "score" : "band"}
+              {target != null ? " next to your target" : ""}.
+            </p>
+          </section>
+        ) : null}
+
+        {loaded && POINTS.length > 0 && POINTS.length < 2 ? (
+          <section className="rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-sm">
+            <p className="text-base font-bold text-[#141B2B]">Building your score history</p>
+            <p className="mt-1 text-sm leading-6 text-[#64748B]">
+              Complete more scored practice to see how your scores change over time.
+            </p>
+          </section>
+        ) : null}
+
+        {POINTS.length >= 2 ? (
         <div className="grid gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,0.85fr)]">
           <section className="rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-sm sm:p-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -180,7 +232,7 @@ export function ProgressScoreHistory() {
                   ))}
                 </div>
                 <p className="mt-2 text-center text-[0.625rem] text-[#94A3B8]">
-                  PTE Score (10-90)
+                  {exam === "pte" ? "PTE Score (10-90)" : "IELTS band (0-9)"}
                 </p>
               </div>
               </div>
@@ -196,10 +248,14 @@ export function ProgressScoreHistory() {
                     <TrendIcon />
                   </span>
                   <div>
-                    <p className="text-xl font-bold text-[#7C3AED]">+12 pts</p>
-                    <p className="text-sm font-bold text-[#141B2B]">since 1 Jul</p>
+                    <p className="text-xl font-bold text-[#7C3AED]">
+                      {scoreChangeLabel(POINTS)}
+                    </p>
+                    <p className="text-sm font-bold text-[#141B2B]">
+                      since {POINTS[0]?.date ?? "your first score"}
+                    </p>
                     <p className="mt-0.5 text-xs text-[#64748B]">
-                      Your estimated score has improved by 12 points.
+                      Change from your first scored result in this history.
                     </p>
                   </div>
                 </div>
@@ -208,10 +264,12 @@ export function ProgressScoreHistory() {
                     <ClockIcon />
                   </span>
                   <div>
-                    <p className="text-xl font-bold text-[#2563EB]">2.4 pts/week</p>
-                    <p className="text-sm font-bold text-[#141B2B]">pace</p>
+                    <p className="text-xl font-bold text-[#2563EB]">
+                      {POINTS.length} scores
+                    </p>
+                    <p className="text-sm font-bold text-[#141B2B]">in this history</p>
                     <p className="mt-0.5 text-xs text-[#64748B]">
-                      Your average improvement per week.
+                      Each point is a scored practice or mock result.
                     </p>
                   </div>
                 </div>
@@ -219,6 +277,7 @@ export function ProgressScoreHistory() {
             </section>
           </aside>
         </div>
+        ) : null}
 
         <div className="grid gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,0.85fr)] lg:items-stretch">
           <section className="overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white shadow-sm">
@@ -228,6 +287,11 @@ export function ProgressScoreHistory() {
               <span>Date</span>
               <span className="text-right">Score</span>
             </div>
+            {loaded && RECENT.length === 0 ? (
+              <p className="px-4 py-4 text-sm text-[#64748B] sm:px-5">
+                No scored results yet.
+              </p>
+            ) : null}
             {RECENT.map((r) => (
               <div
                 key={r.name}

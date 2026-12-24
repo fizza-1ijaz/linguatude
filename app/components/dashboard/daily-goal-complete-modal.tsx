@@ -2,12 +2,18 @@
 
 type DailyGoalCompleteModalProps = {
   open: boolean;
+  streakDays: number | null;
+  scoredToday: number;
+  milestoneDays: number | null;
   onKeepGoing: () => void;
   onDone: () => void;
 };
 
 export function DailyGoalCompleteModal({
   open,
+  streakDays,
+  scoredToday,
+  milestoneDays,
   onKeepGoing,
   onDone,
 }: DailyGoalCompleteModalProps) {
@@ -20,7 +26,6 @@ export function DailyGoalCompleteModal({
       aria-modal="true"
       aria-labelledby="daily-goal-title"
     >
-      {/* Backdrop — dimmed + blurred dashboard */}
       <button
         type="button"
         aria-label="Close"
@@ -28,9 +33,7 @@ export function DailyGoalCompleteModal({
         onClick={onDone}
       />
 
-      {/* Modal card */}
       <div className="relative z-10 w-full max-w-[26.5rem] overflow-hidden rounded-[2rem] border border-white/80 bg-white/80 px-7 py-8 shadow-[0_28px_80px_-20px_rgba(15,23,42,0.5)] backdrop-blur-2xl sm:px-8 sm:py-9">
-        {/* Decorative blobs — orange top-left, blue top-right */}
         <div
           className="pointer-events-none absolute -left-16 -top-14 size-56 rounded-full bg-[#FDBA74]/55 blur-3xl"
           aria-hidden
@@ -51,9 +54,11 @@ export function DailyGoalCompleteModal({
           >
             Daily goal complete! 🎉
           </h2>
-          <p className="mt-2 text-[1.25rem] font-bold leading-none text-[#0040DF]">
-            7-day streak
-          </p>
+          {streakDays ? (
+            <p className="mt-2 text-[1.25rem] font-bold leading-none text-[#0040DF]">
+              {streakDays}-day streak
+            </p>
+          ) : null}
 
           <div className="mt-7 flex w-full flex-col gap-3">
             <div className="flex items-center gap-3 rounded-xl border border-[#E5E7EB]/80 bg-white px-4 py-3.5 text-left shadow-[0_2px_10px_-4px_rgba(15,23,42,0.18)]">
@@ -61,17 +66,21 @@ export function DailyGoalCompleteModal({
                 <StarIcon />
               </span>
               <span className="text-[0.9375rem] font-semibold text-[#1F2937]">
-                +65 XP today
+                {scoredToday === 1
+                  ? "1 scored task today"
+                  : `${scoredToday} scored tasks today`}
               </span>
             </div>
-            <div className="flex items-center gap-3 rounded-xl border border-[#E5E7EB]/80 bg-white px-4 py-3.5 text-left shadow-[0_2px_10px_-4px_rgba(15,23,42,0.18)]">
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#F3E8FF]">
-                <TrophyIcon />
-              </span>
-              <span className="text-[0.9375rem] font-semibold text-[#1F2937]">
-                7-day streak milestone! 🏆
-              </span>
-            </div>
+            {milestoneDays ? (
+              <div className="flex items-center gap-3 rounded-xl border border-[#E5E7EB]/80 bg-white px-4 py-3.5 text-left shadow-[0_2px_10px_-4px_rgba(15,23,42,0.18)]">
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#F3E8FF]">
+                  <TrophyIcon />
+                </span>
+                <span className="text-[0.9375rem] font-semibold text-[#1F2937]">
+                  {milestoneDays}-day streak milestone! 🏆
+                </span>
+              </div>
+            ) : null}
           </div>
 
           <div className="mt-7 flex w-full flex-col gap-3">

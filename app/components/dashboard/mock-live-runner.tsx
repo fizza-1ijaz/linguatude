@@ -51,6 +51,9 @@ export function MockLiveRunner() {
   const [busy, setBusy] = useState(false);
   const [recording, setRecording] = useState(false);
   const [clock, setClock] = useState("");
+  const [itemLoading, setItemLoading] = useState(false);
+  const [itemFailed, setItemFailed] = useState(false);
+  const [itemAttempt, setItemAttempt] = useState(0);
   const recorderRef = useRef<RecorderHandle | null>(null);
   const loadedId = useRef<string | null>(null);
 
@@ -109,14 +112,39 @@ export function MockLiveRunner() {
       setItem(null);
       return;
     }
-    if (loadedId.current === current.itemId) return;
-    loadedId.current = current.itemId;
-    void loadMockItem(session.examId, current.itemId).then((loaded) => {
-      setItem(loaded);
-      setAnswer(emptyAnswer(loaded));
-      if (!loaded) setError("This question could not be loaded. Refresh to try again.");
-    });
-  }, [session]);
+    const loadKey = `${current.itemId}:${itemAttempt}`;
+    if (loadedId.current === loadKey) return;
+    loadedId.current = loadKey;
+    let cancelled = false;
+    setItem(null);
+    setItemFailed(false);
+    setItemLoading(true);
+    setError(null);
+    void Promise.race([
+      loadMockItem(session.examId, current.itemId),
+      new Promise<null>((resolve) => {
+        window.setTimeout(() => resolve(null), 10000);
+      }),
+    ])
+      .then((loaded) => {
+        if (cancelled) return;
+        setItem(loaded);
+        setAnswer(emptyAnswer(loaded));
+        setItemFailed(!loaded);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setItem(null);
+          setItemFailed(true);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setItemLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [session, itemAttempt]);
 
   async function act(action: string) {
     if (!session || busy) return;
@@ -287,6 +315,28 @@ export function MockLiveRunner() {
                 </button>
               ) : null}
             </div>
+          </div>
+        ) : null}
+
+        {session?.status === "in_part" && itemLoading ? (
+          <p className="text-sm text-[#64748B]">Loading your question…</p>
+        ) : null}
+
+        {session?.status === "in_part" && itemFailed && !itemLoading ? (
+          <div className="mx-auto max-w-md space-y-3 rounded-2xl border border-[#E2E8F0] bg-white p-5 text-center">
+            <p className="text-base font-bold text-[#141B2B]">
+              Your question couldn&apos;t be loaded
+            </p>
+            <p className="text-sm leading-6 text-[#64748B]">
+              Please check your internet connection and try again.
+            </p>
+            <button
+              type="button"
+              onClick={() => setItemAttempt((n) => n + 1)}
+              className="inline-flex h-12 w-full items-center justify-center rounded-xl bg-[#2563EB] text-sm font-bold text-white"
+            >
+              Try again
+            </button>
           </div>
         ) : null}
 

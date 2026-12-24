@@ -4,7 +4,9 @@ import { NotificationBellButton } from "@/app/components/dashboard/notification-
 import Link from "next/link";
 import { useState } from "react";
 import { DashboardShell } from "@/app/components/dashboard/dashboard-shell";
+import { StreakChip } from "@/app/components/dashboard/streak-chip";
 import { useDashboardExam } from "@/app/components/dashboard/use-dashboard-exam";
+import { useLearnerExamId } from "@/app/components/dashboard/use-learner-exam-id";
 
 const FOCUS = [
   { id: "all", label: "All (recommended)" },
@@ -46,6 +48,7 @@ export function SpeakSetup() {
   const [questionType, setQuestionType] =
     useState<(typeof QUESTION_TYPES)[number]["id"]>("part1");
   const exam = useDashboardExam();
+  const examId = useLearnerExamId(exam);
   const sessionType =
     exam === "pte"
       ? "read_aloud"
@@ -70,13 +73,7 @@ export function SpeakSetup() {
       }
       headerRight={
         <div className="flex items-center gap-3">
-          <Link
-            href="/dashboard/streak"
-            className="inline-flex items-center gap-1.5 rounded-full bg-[#FFF7ED] px-3 py-1.5 text-sm font-semibold text-[#EA580C] ring-1 ring-[#FED7AA]/80"
-          >
-            <FlameIcon className="size-4 text-[#F97316]" />
-            7 Day Streak
-          </Link>
+          <StreakChip examId={examId} />
           <NotificationBellButton />
         </div>
       }
@@ -214,14 +211,6 @@ function BackIcon() {
         strokeLinecap="round"
         strokeLinejoin="round"
       />
-    </svg>
-  );
-}
-
-function FlameIcon({ className = "size-4" }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 20 20" fill="currentColor" aria-hidden>
-      <path d="M10.2 2.4c.4 2.1-.2 3.5-1.3 4.7-.9 1-1.4 1.8-1.4 3 0 1.4.9 2.5 2.2 2.5 1.4 0 2.4-1.1 2.4-2.6 0-.7-.2-1.3-.5-1.9 1.6 1 2.6 2.5 2.6 4.3 0 3-2.3 5.2-5.2 5.2S4 15.4 4 12.4c0-2.6 1.4-4.4 2.8-5.8C8.2 5.1 9.4 4 10.2 2.4Z" />
     </svg>
   );
 }

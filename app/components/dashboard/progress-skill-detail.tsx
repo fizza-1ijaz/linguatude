@@ -13,8 +13,8 @@ import {
   ScoreTrack,
 } from "@/app/components/dashboard/progress-shared";
 import { useDashboardExam } from "@/app/components/dashboard/use-dashboard-exam";
+import { useLearnerExamId } from "@/app/components/dashboard/use-learner-exam-id";
 import { estimateLabel, getAggregates, type SkillEstimate } from "@/lib/aggregates";
-import { toDashboardExamId } from "@/lib/exam-ids";
 import { getStudyPlan } from "@/lib/plan";
 
 const TRAITS = [
@@ -67,7 +67,7 @@ function SkillDetailInner() {
   const params = useSearchParams();
   const skill = skillFromParam(params.get("skill"));
   const exam = useDashboardExam();
-  const examId = toDashboardExamId(exam);
+  const examId = useLearnerExamId(exam);
   const [estimate, setEstimate] = useState<SkillEstimate | undefined>();
   const [target, setTarget] = useState<number | null>(null);
   const label = estimateLabel(estimate);

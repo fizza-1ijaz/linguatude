@@ -13,202 +13,172 @@ export function PrivacyPageContent() {
       <LegalPolicyHero
         id="privacy-heading"
         title="Privacy Policy"
-        status="Interim policy for the Coming Soon website"
-        version="17 November 2026"
+        status="Linguatude website and app"
+        version="20 December 2026"
       />
 
       <LegalArticle>
         <p className="text-pretty text-base leading-7 text-[#4b5563] sm:text-lg sm:leading-8">
-          How Linguatude handles personal information on its pre-launch website.
+          This policy explains what information Linguatude collects, how we use
+          it, who we share it with, and the choices you have. Linguatude is
+          provided by Skyen Systems. If you have questions, email{" "}
+          <LegalLink href="mailto:support@linguatude.com">
+            support@linguatude.com
+          </LegalLink>
+          .
         </p>
 
-        <LegalSection id="pp-1" title="1. Who operates Linguatude">
+        <LegalSection id="pp-1" title="1. Information we collect">
           <p>
-            Linguatude is an English test-preparation product. For this policy,
-            the responsible operator is Skyen Systems Pty Ltd (Australia), ACN
-            701 564 730, ABN 19 701 564 730 (&quot;Linguatude&quot;,
-            &quot;we&quot;, &quot;us&quot;). Privacy enquiries:{" "}
-            <LegalLink href="mailto:support@linguatude.com">
-              support@linguatude.com
-            </LegalLink>
-            . Website:{" "}
-            <LegalLink href="https://linguatude.com">linguatude.com</LegalLink>.
+            <strong>Account details:</strong> your name and email address, and
+            your password if you sign up with email. Passwords are handled by
+            Firebase Authentication and we never see them in plain text. If you
+            use Sign in with Apple or Google, we receive the name and email
+            address that service shares with us.
           </p>
           <p>
-            The legal entity and its applicable privacy obligations should be
-            verified against official registrations and actual operating
-            arrangements before publication.
+            <strong>Study profile:</strong> the exam you are preparing for,
+            whether you have taken it before, an optional previous score, an
+            optional target score and test date, your daily study time, study
+            days and focus preference.
+          </p>
+          <p>
+            <strong>Your practice work:</strong> your answers, essays and other
+            written answers, and voice recordings of your spoken answers.
+          </p>
+          <p>
+            <strong>Messages:</strong> questions you send to Ayra, scoring
+            concerns and Ayra replies you report, and emails you send to
+            support.
+          </p>
+          <p>
+            <strong>Results and progress:</strong> scores and feedback,
+            diagnostic and mock results, estimated scores, skill progress,
+            streaks and activity.
+          </p>
+          <p>
+            <strong>Subscription status:</strong> your plan for each exam and
+            its dates. Website payments are processed by Stripe. App Store and
+            Google Play payments are processed by Apple or Google. We do not
+            receive your full card details.
+          </p>
+          <p>
+            <strong>Device and browser information:</strong> a device
+            identifier, device type, time zone, and the last time the device was
+            active. We use this to limit accounts to 3 devices.
+          </p>
+          <p>
+            <strong>Website use:</strong> Google Analytics may record pages and
+            features used, after the cookie choice required on this website. We
+            do not show ads on Linguatude, and we do not sell your personal
+            information.
           </p>
         </LegalSection>
 
-        <LegalSection id="pp-2" title="2. Scope: what is live today">
+        <LegalSection id="pp-2" title="2. How we use your information">
+          <p>We use this information to create and secure your account, provide practice, score answers, build your study plan, manage your plan and allowance, send account emails, answer support requests and scoring concerns, understand how Linguatude is used, prevent abuse, and meet legal obligations.</p>
+        </LegalSection>
+
+        <LegalSection id="pp-3" title="3. AI scoring and Ayra">
           <p>
-            This is an interim policy for the Coming Soon website, not a claim
-            that the learning platform is live. The currently described
-            activities are website analytics using Google Analytics and
-            collection of email addresses through a &quot;Notify Me&quot; launch
-            form. Account registration, AI scoring, spoken-audio processing,
-            payment subscriptions and in-app privacy controls are future
-            functions and are not covered as active processing by this interim
-            policy.
+            Speaking and Writing answers are scored by artificial intelligence.
+            We send your written answer, or the text of your recording, to
+            OpenAI, and your voice recording to Deepgram to turn speech into
+            text. Questions you send to Ayra are sent to OpenAI to generate a
+            reply. These providers process the data only to provide this
+            service. We ask for your permission before the first spoken or
+            written answer, or the first Ayra message, is sent.
+          </p>
+          <p>
+            Scores and feedback are estimates made by Linguatude. They are not
+            official PTE Academic or IELTS results.
           </p>
         </LegalSection>
 
-        <LegalSection id="pp-3" title="3. Information we collect">
+        <LegalSection id="pp-4" title="4. Who we share information with">
           <LegalTable
-            headers={["Category", "Information and purpose", "When collected"]}
+            headers={["Provider", "What for"]}
             rows={[
               [
-                "Launch notifications",
-                "Email address supplied voluntarily; used to notify you when Linguatude launches.",
-                "When you submit Notify Me",
+                "Google (Firebase and Google Cloud)",
+                "Sign-in, database, file storage, cloud functions, security checks, and Google Analytics.",
               ],
               [
-                "Website analytics",
-                "Browser/device characteristics, pages and events, approximate location and network identifiers that analytics technology may process; used to understand traffic and website performance.",
-                "When analytics is enabled with the required consent",
+                "OpenAI",
+                "AI scoring of written and transcribed answers, practice content, and Ayra replies.",
+              ],
+              ["Deepgram", "Turning voice recordings into text for scoring."],
+              [
+                "Stripe",
+                "Website subscription payments, trials, and the billing portal.",
               ],
               [
-                "Support enquiries",
-                "Email address and any information you choose to include in a message; used to respond to your request.",
-                "When you contact us",
+                "Apple and Google",
+                "Sign in with Apple, and App Store or Google Play subscriptions bought in the app.",
+              ],
+              [
+                "Resend",
+                "Account emails such as verification, password reset, and data export.",
               ],
             ]}
           />
+        </LegalSection>
+
+        <LegalSection id="pp-5" title="5. Where information is stored">
           <p>
-            Analytics information should not be described as inherently
-            anonymous: online identifiers and combinations of technical data may
-            be personal information. Please do not send passwords, payment-card
-            details or sensitive personal information through the Notify Me
-            form.
+            Your information is stored on Google Cloud servers and processed by
+            the providers above, which may be outside your country, including in
+            the United States.
           </p>
         </LegalSection>
 
-        <LegalSection id="pp-4" title="4. Purposes and legal grounds">
+        <LegalSection id="pp-6" title="6. How long we keep it">
           <p>
-            We use Notify Me email addresses for the requested launch
-            notification, support messages to answer enquiries, and analytics to
-            understand website performance. Where consent is required for
-            non-essential cookies or analytics, those technologies should not
-            run until valid consent has been obtained. Consent may be withdrawn.
-            Other legal grounds, where available, depend on the law applicable
-            to the person and processing activity; this policy does not assume
-            one legal basis applies worldwide.
+            Voice recordings are kept for up to 90 days, then deleted. The
+            transcript, scores and feedback stay in your history. Data export
+            files are deleted 7 days after they are created. Other account data
+            is kept while you keep your account.
           </p>
         </LegalSection>
 
-        <LegalSection id="pp-5" title="5. Cookies and Google Analytics">
+        <LegalSection id="pp-7" title="7. Your choices and rights">
           <p>
-            Google Analytics may use cookies and related technologies. Visitors
-            should be offered an effective choice to accept or reject
-            non-essential analytics, and a way to revisit that choice. The
-            website must implement the choice technically; merely displaying a
-            banner is insufficient. For details of individual cookies and their
-            lifetimes, consult the live cookie configuration and any separate{" "}
-            <LegalLink href="/cookie-policy">cookie notice</LegalLink>.
-          </p>
-        </LegalSection>
-
-        <LegalSection id="pp-6" title="6. Disclosure and service providers">
-          <p>
-            We do not sell personal information. Google may process analytics
-            information on our behalf under its applicable service terms. A
-            website host and an email delivery or storage provider may process
-            information to operate the site and deliver launch notifications.
-            The specific vendors, processing locations and contractual
-            protections must match the services actually deployed; this policy
-            does not assert that every vendor has been independently verified.
-          </p>
-        </LegalSection>
-
-        <LegalSection id="pp-7" title="7. International handling and security">
-          <p>
-            Because our operator is in Australia and technology providers may
-            operate in other countries, information may be processed or accessed
-            internationally. We will apply protections required by applicable
-            law, including relevant provider arrangements and safeguards where
-            required. We use reasonable technical and organisational security
-            measures appropriate to the information and risks; no online service
-            can guarantee absolute security.
-          </p>
-        </LegalSection>
-
-        <LegalSection id="pp-8" title="8. Retention">
-          <p>
-            Notify Me email addresses are kept until the launch notification has
-            been sent or until removal is requested, whichever occurs first,
-            unless a longer period is required by law or necessary to resolve a
-            specific issue. Support correspondence is retained only as
-            reasonably needed for support, security or legal obligations.
-            Analytics retention depends on the actual Google Analytics settings
-            and must be confirmed before publishing a specific duration.
-          </p>
-          <p>
-            The proposed &quot;up to 90 days&quot; retention period for speaking
-            audio concerns a future product feature. No speaking-audio
-            collection is described as active on this Coming Soon website. That
-            proposed period must be validated and explained in the full launch
-            policy before audio processing begins.
-          </p>
-        </LegalSection>
-
-        <LegalSection id="pp-9" title="9. Your privacy choices and rights">
-          <p>
-            You may request access to or correction or deletion of personal
-            information, object to or restrict certain uses where the applicable
-            law provides such rights, and withdraw consent. Rights and
-            exceptions vary by jurisdiction. Contact{" "}
-            <LegalLink href="mailto:support@linguatude.com">
-              support@linguatude.com
-            </LegalLink>
-            . We may need reasonable verification before acting on a request. We
-            will respond within the period required by applicable law; the
-            earlier pre-launch statement of a universal 30-day response period
-            is not adopted as an unverified legal promise.
-          </p>
-          <p>
-            For deletion-specific requests, see our{" "}
+            In Account, open Privacy &amp; data to download your data, change
+            personalised practice, or delete your account. Deleting your account
+            does not cancel a subscription. Cancel a website subscription in
+            billing, and cancel an App Store or Google Play subscription in that
+            store. See our{" "}
             <LegalLink href="/data-account-deletion-policy">
               Data &amp; Account Deletion Policy
             </LegalLink>
             .
           </p>
-        </LegalSection>
-
-        <LegalSection id="pp-10" title="10. Children">
           <p>
-            The Coming Soon form is not designed to knowingly collect personal
-            information from children without any consent or safeguards required
-            by applicable law. If you believe a child submitted information
-            inappropriately, contact us to request review and removal. Age
-            eligibility and parental-consent mechanisms for the future learning
-            product must be established before launch.
+            Cookie choices for this website are explained in the{" "}
+            <LegalLink href="/cookie-policy">cookie notice</LegalLink>.
           </p>
         </LegalSection>
 
-        <LegalSection
-          id="pp-11"
-          title="11. Future learning platform: separate launch update required"
-        >
+        <LegalSection id="pp-8" title="8. Security">
           <p>
-            Before the learning platform launches, this policy must be replaced
-            or expanded to explain account details, prior and target exam
-            scores, diagnostic and learning history, written responses, speaking
-            audio, AI scoring providers, feedback and profiling/adaptive
-            learning, subscriptions and payment providers, app/device data,
-            retention schedules, deletion exceptions, international transfers
-            and any legally required automated-decision disclosures. Future
-            in-app access/export/delete controls must not be presented as
-            available until implemented and tested.
+            We protect your information with encryption in transit, access
+            controls, and security rules that stop one learner from seeing
+            another learner&apos;s data.
           </p>
         </LegalSection>
 
-        <LegalSection id="pp-12" title="12. Changes and contact">
+        <LegalSection id="pp-9" title="9. Children">
           <p>
-            We will publish updates on linguatude.com and provide any additional
-            notice or consent required for material changes. The full launch
-            policy will be made available before collecting live learner data.
-            Privacy and data-rights requests:{" "}
+            Linguatude is not directed to children under 13. If you are under
+            the age of consent where you live, use Linguatude only with
+            permission from a parent or guardian.
+          </p>
+        </LegalSection>
+
+        <LegalSection id="pp-10" title="10. Changes and contact">
+          <p>
+            We may update this policy. The date at the top shows when it was
+            last updated. Privacy requests:{" "}
             <LegalLink href="mailto:support@linguatude.com">
               support@linguatude.com
             </LegalLink>

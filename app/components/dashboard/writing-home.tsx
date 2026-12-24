@@ -15,7 +15,7 @@ import {
   type HistoryAttempt,
 } from "@/lib/attempt-history";
 import { remainingAi, watchEntitlement } from "@/lib/entitlements";
-import { toDashboardExamId } from "@/lib/exam-ids";
+import { useLearnerExamId } from "@/app/components/dashboard/use-learner-exam-id";
 import { taskForType } from "@/lib/practice-catalog";
 
 const TASKS = [
@@ -93,7 +93,7 @@ const TASKS = [
 
 export function WritingHome() {
   const exam = useDashboardExam();
-  const examId = toDashboardExamId(exam);
+  const examId = useLearnerExamId(exam);
   const [estimate, setEstimate] = useState("Not enough data");
   const [recent, setRecent] = useState<HistoryAttempt[]>([]);
   const [writingCount, setWritingCount] = useState(0);

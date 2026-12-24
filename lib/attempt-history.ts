@@ -1,5 +1,6 @@
 import { collection, getDocs, query, where } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
+import { learnerExamIds } from "@/lib/exam-ids";
 import { kindForType } from "@/lib/practice-catalog";
 
 export type HistoryAttempt = {
@@ -57,7 +58,13 @@ export async function listScoredAttempts(
   const rows: HistoryAttempt[] = [];
   for (const docSnap of snap.docs) {
     const data = docSnap.data();
-    if (data.examId !== examId || data.status !== "scored") continue;
+    if (
+      typeof data.examId !== "string" ||
+      !learnerExamIds(examId).includes(data.examId) ||
+      data.status !== "scored"
+    ) {
+      continue;
+    }
     const scores =
       typeof data.scores === "object" && data.scores !== null
         ? (data.scores as Record<string, unknown>)

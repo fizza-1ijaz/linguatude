@@ -240,9 +240,37 @@ export function DashboardShell({
         >
           {children}
         </main>
+        {hideAyra(pathname) ? null : (
+          <Link
+            href="/dashboard/help/chat"
+            className="fixed bottom-5 right-5 z-30 flex size-14 items-center justify-center overflow-hidden rounded-full bg-white shadow-[0_10px_24px_-8px_rgba(15,23,42,0.35)] ring-2 ring-[#DBEAFE]"
+            aria-label="Open Ayra"
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/help-center/ayra-pfp.svg"
+              alt=""
+              className="size-full object-cover object-top"
+            />
+          </Link>
+        )}
       </div>
     </div>
   );
+}
+
+function hideAyra(pathname: string | null): boolean {
+  if (!pathname) return false;
+  if (pathname.startsWith("/dashboard/help/chat")) return true;
+  if (pathname.startsWith("/dashboard/pte/")) return true;
+  if (pathname.startsWith("/dashboard/writing/")) return true;
+  if (pathname.startsWith("/dashboard/speak/session")) return true;
+  if (pathname.startsWith("/dashboard/speak/exam")) return true;
+  if (pathname.startsWith("/dashboard/mock/")) return true;
+  if (pathname.startsWith("/dashboard/skills/") && !pathname.startsWith("/dashboard/skills/progress")) {
+    return true;
+  }
+  return false;
 }
 
 function DashboardSidebarContent({

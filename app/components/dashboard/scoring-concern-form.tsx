@@ -2,16 +2,10 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import type { ConcernAttempt } from "@/lib/concerns";
 import { DashboardShell } from "@/app/components/dashboard/dashboard-shell";
 import { NotificationBellButton } from "@/app/components/dashboard/notification-bell-button";
-
-const ATTEMPTS = [
-  "PTE Mock Test 1",
-  "IELTS Practice Test 2",
-  "PTE Write from Dictation — Attempt 3",
-  "IELTS Speaking Practice — Attempt 1",
-] as const;
 
 const CONCERN_TYPES = [
   {
@@ -41,43 +35,59 @@ type ConcernId = (typeof CONCERN_TYPES)[number]["id"];
 export function ScoringConcernForm() {
   const router = useRouter();
   const [attempt, setAttempt] = useState("");
+  const [attempts, setAttempts] = useState<ConcernAttempt[]>([]);
   const [concernType, setConcernType] = useState<ConcernId>("overall");
   const [details, setDetails] = useState("");
+  const [submitError, setSubmitError] = useState<string | null>(null);
+
+  useEffect(() => {
+    void (async () => {
+      try {
+        const { auth } = await import("@/lib/firebase");
+        const uid = auth.currentUser?.uid;
+        if (!uid) return;
+        const { recentConcernAttempts } = await import("@/lib/concerns");
+        setAttempts(await recentConcernAttempts(uid));
+      } catch (err) {
+        console.warn("scoring concern attempts:", err);
+      }
+    })();
+  }, []);
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!attempt || !details.trim()) return;
+    setSubmitError(null);
     void (async () => {
       try {
-        const { auth, db } = await import("@/lib/firebase");
+        const { auth } = await import("@/lib/firebase");
         const uid = auth.currentUser?.uid;
         if (!uid) return;
-        const { addDoc, collection, serverTimestamp } = await import(
-          "firebase/firestore"
-        );
+        const { submitConcern } = await import("@/lib/concerns");
         const typeMap = {
           overall: "overall_score",
           speaking: "speaking_feedback",
           writing: "writing_feedback",
           other: "other",
         } as const;
+        const chosen = attempts.find((row) => row.id === attempt);
         const exam =
-          window.localStorage.getItem("linguatude_dashboard_exam") === "pte"
+          chosen?.examId ||
+          (window.localStorage.getItem("linguatude_dashboard_exam") === "pte"
             ? "pte"
-            : "ielts_ac";
-        await addDoc(collection(db, "reviewTickets"), {
+            : "ielts_ac");
+        await submitConcern({
           uid,
           examId: exam,
-          attemptId: attempt,
-          attemptLabel: attempt,
+          attemptId: chosen?.id ?? attempt,
+          attemptLabel: chosen?.label ?? attempt,
           type: typeMap[concernType],
-          details: details.trim().slice(0, 2000),
-          status: "open",
-          createdAt: serverTimestamp(),
+          details: details.trim(),
         });
         router.push("/dashboard/account/scoring-concern/submitted");
       } catch (err) {
         console.warn("scoring concern:", err);
+        setSubmitError("Could not send your concern. Please try again.");
       }
     })();
   }
@@ -136,9 +146,9 @@ export function ScoringConcernForm() {
               className="h-12 w-full appearance-none rounded-xl border border-[#E2E8F0] bg-white px-4 pr-10 text-sm text-[#141B2B] outline-none transition focus:border-[#2b5ce6] focus:ring-2 focus:ring-[#2b5ce6]/20"
             >
               <option value="">Select attempt</option>
-              {ATTEMPTS.map((item) => (
-                <option key={item} value={item}>
-                  {item}
+              {attempts.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.label}
                 </option>
               ))}
             </select>
@@ -214,17 +224,21 @@ export function ScoringConcernForm() {
             <textarea
               id="tell-us-more"
               value={details}
-              onChange={(e) => setDetails(e.target.value.slice(0, 500))}
+              onChange={(e) => setDetails(e.target.value.slice(0, 2000))}
               placeholder="Type here..."
               rows={6}
               required
               className="w-full resize-none rounded-xl border border-[#E2E8F0] px-4 py-3 pb-8 text-sm text-[#141B2B] outline-none transition focus:border-[#2b5ce6] focus:ring-2 focus:ring-[#2b5ce6]/20"
             />
             <span className="pointer-events-none absolute bottom-3 right-3 text-xs text-[#94A3B8]">
-              {details.length}/500
+              {details.length}/2000
             </span>
           </div>
         </div>
+
+        {submitError ? (
+          <p className="text-sm text-red-700">{submitError}</p>
+        ) : null}
 
         <button
           type="submit"

@@ -25,6 +25,17 @@ export async function askAyra(
   history: AyraChatMessage[],
   examId?: string,
 ): Promise<{ reply: string; remainingToday?: number }> {
+  const { requireAiConsent, AiConsentError } = await import("@/lib/ai-consent");
+  try {
+    await requireAiConsent();
+  } catch (err) {
+    if (err instanceof AiConsentError) {
+      throw new AyraError(
+        "Ayra needs your permission before she can reply. Nothing was sent.",
+      );
+    }
+    throw err;
+  }
   try {
     const data = await callAskAyra({
       messages: history.map((m) => ({

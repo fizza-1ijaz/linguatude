@@ -13,6 +13,7 @@ import { onAuthStateChanged, type User } from "firebase/auth";
 import { auth, isFirebaseConfigured } from "@/lib/firebase";
 import { signOut as firebaseSignOut } from "@/lib/auth";
 import { touchLastActive } from "@/lib/user-profile";
+import { AiConsentDialog } from "@/app/components/ai-consent-dialog";
 
 type AuthContextValue = {
   user: User | null;
@@ -85,7 +86,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   return (
-    <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
+    <AuthContext.Provider value={value}>
+      {children}
+      <AiConsentDialog />
+    </AuthContext.Provider>
   );
 }
 

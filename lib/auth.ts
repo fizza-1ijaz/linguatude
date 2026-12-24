@@ -81,7 +81,8 @@ export function mapAuthError(err: unknown): string {
     case "auth/too-many-requests":
       return "Too many attempts. Please wait and try again.";
     case "auth/popup-closed-by-user":
-      return "Sign-in was cancelled.";
+    case "auth/cancelled-popup-request":
+      return "";
     case "auth/popup-blocked":
       return "Pop-up was blocked. Allow pop-ups and try again.";
     case "auth/network-request-failed":
@@ -344,12 +345,12 @@ export async function postAuthPath(): Promise<string> {
   const uid = user?.uid;
   if (uid) {
     try {
-      const { hasCompletedOnboardingWorkspace } = await import(
-        "@/lib/onboarding-answers"
-      );
-      if (await hasCompletedOnboardingWorkspace(uid)) return "/dashboard";
+      const { readOnboardingStatus } = await import("@/lib/onboarding-answers");
+      const status = await readOnboardingStatus(uid);
+      if (status === "complete") return "/dashboard";
+      if (status === "unknown") return "/dashboard";
     } catch {
-      /* fall through */
+      return "/dashboard";
     }
     try {
       const profile = await getUserProfile(uid);

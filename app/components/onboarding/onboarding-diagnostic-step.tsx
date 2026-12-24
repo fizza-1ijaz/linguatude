@@ -71,6 +71,8 @@ export function OnboardingDiagnosticStep() {
   async function startTest() {
     const state = readOnboardingState();
     if (!state.exam || state.exam === "ukvi") return;
+    const { ensureAiConsent } = await import("@/lib/ai-consent");
+    if (!(await ensureAiConsent())) return;
     setStarting(true);
     await session.prepare(state.exam);
   }
@@ -86,7 +88,9 @@ export function OnboardingDiagnosticStep() {
     }
     writeOnboardingState({ completed: true });
     try {
-      await updateUserProfileFields({ onboardingComplete: true });
+      await updateUserProfileFields({
+        activeExam: state.exam === "pte" ? "pte" : "ielts_ac",
+      });
     } catch {
       /* local flag still set */
     }

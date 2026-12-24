@@ -67,7 +67,15 @@ export function LivePracticeScreen({
     setResult(null);
     setRecording(false);
     try {
-      const next = await nextPracticeItem(examId, type);
+      const next = await Promise.race([
+        nextPracticeItem(examId, type),
+        new Promise<never>((_, reject) => {
+          window.setTimeout(
+            () => reject(new Error("No question available right now.")),
+            10000,
+          );
+        }),
+      ]);
       if (next && !next.examId) next.examId = examId;
       setItem(next);
       setAnswer(emptyAnswer(next));
@@ -177,11 +185,23 @@ export function LivePracticeScreen({
       }
     >
       <div className="mx-auto w-full max-w-3xl space-y-4 pb-10">
-        {loading ? <p className="text-sm text-[#64748B]">Loading a real question…</p> : null}
-        {error ? (
+        {loading ? (
+          <p className="text-sm text-[#64748B]">Loading your question…</p>
+        ) : null}
+        {error && item ? (
           <p className="rounded-xl border border-red-200 bg-[#FEF2F2] px-4 py-3 text-sm text-red-700">
             {error}
           </p>
+        ) : null}
+        {!item && !loading ? (
+          <div className="mx-auto max-w-md rounded-2xl border border-[#E2E8F0] bg-white p-5 text-center">
+            <p className="text-base font-bold text-[#141B2B]">
+              Your question couldn&apos;t be loaded
+            </p>
+            <p className="mt-2 text-sm leading-6 text-[#64748B]">
+              Please check your internet connection and try again.
+            </p>
+          </div>
         ) : null}
         {item && !result ? (
           <>
@@ -244,7 +264,7 @@ export function LivePracticeScreen({
           <button
             type="button"
             onClick={() => void load()}
-            className="text-sm font-semibold text-[#2b5ce6]"
+            className="inline-flex h-12 w-full max-w-md items-center justify-center rounded-xl bg-[#2563EB] text-sm font-bold text-white"
           >
             Try again
           </button>

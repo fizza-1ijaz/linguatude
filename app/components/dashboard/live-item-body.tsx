@@ -8,9 +8,10 @@ import {
   optionsOf,
   type LiveAnswer,
 } from "@/lib/live-answer";
-import { itemImageUrl } from "@/lib/item-media";
+import { loadItemImage } from "@/lib/item-media";
 import { issueItemAudio } from "@/lib/items";
 import { needsItemAudio } from "@/lib/practice-catalog";
+import { placeChart } from "@/lib/chart-prompt";
 
 export function LiveItemBody({
   item,
@@ -29,31 +30,61 @@ export function LiveItemBody({
 }) {
   const payload = item.payload;
   const [imageUrl, setImageUrl] = useState<string | null>(null);
+  const [imageFailed, setImageFailed] = useState(false);
+  const [imageAttempt, setImageAttempt] = useState(0);
+  const [viewerOpen, setViewerOpen] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
-    void itemImageUrl(payload).then((url) => {
-      if (!cancelled) setImageUrl(url);
+    setViewerOpen(false);
+    setImageUrl(null);
+    setImageFailed(false);
+    void loadItemImage(payload).then((result) => {
+      if (cancelled) return;
+      setImageUrl(result.url);
+      setImageFailed(result.failed);
     });
     return () => {
       cancelled = true;
     };
-  }, [item.id, payload]);
+  }, [item.id, payload, imageAttempt]);
 
   return (
     <div className="space-y-4">
       {needsItemAudio(item.type) ? (
         <ItemAudio examId={examId} itemId={item.id} mock={mock} />
       ) : null}
-      {imageUrl ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={imageUrl}
-          alt="Question image"
-          className="max-h-[28rem] w-full rounded-xl border border-[#E2E8F0] bg-white object-contain"
-        />
+      {imageFailed ? (
+        <button
+          type="button"
+          onClick={() => setImageAttempt((n) => n + 1)}
+          className="w-full rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-4 py-3 text-sm font-semibold text-[#B91C1C]"
+        >
+          The picture could not be loaded. Tap to try again.
+        </button>
       ) : null}
-      <Prompt item={item} />
+      {imageUrl ? (
+        <button
+          type="button"
+          onClick={() => setViewerOpen(true)}
+          className="block w-full rounded-xl border border-[#E2E8F0] bg-white p-1 text-left"
+          aria-label="Chart. Tap to enlarge"
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={imageUrl}
+            alt="Question image"
+            className="max-h-[28rem] w-full object-contain"
+          />
+          <span className="block px-2 py-1 text-center text-xs font-semibold text-[#2b5ce6]">
+            Tap to expand image
+          </span>
+        </button>
+      ) : null}
+      {viewerOpen && imageUrl ? (
+        <ChartViewer url={imageUrl} onClose={() => setViewerOpen(false)} />
+      ) : null}
+      <Prompt item={item} chartShown={Boolean(imageUrl)} />
       <AnswerFields
         item={item}
         answer={answer}
@@ -64,7 +95,59 @@ export function LiveItemBody({
   );
 }
 
-function Prompt({ item }: { item: ExamItem }) {
+function ChartViewer({ url, onClose }: { url: string; onClose: () => void }) {
+  const [scale, setScale] = useState(1);
+  return (
+    <div className="fixed inset-0 z-[70] flex flex-col bg-white">
+      <div className="flex items-center justify-between gap-3 px-4 py-2">
+        <p className="text-sm font-medium text-[#64748B]">
+          Scroll or pinch to zoom
+        </p>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            className="inline-flex h-9 items-center rounded-lg border border-[#E2E8F0] px-3 text-sm font-semibold"
+            onClick={() => setScale((s) => Math.min(5, s + 0.5))}
+          >
+            Zoom in
+          </button>
+          <button
+            type="button"
+            className="inline-flex h-9 items-center rounded-lg border border-[#E2E8F0] px-3 text-sm font-semibold"
+            onClick={() => setScale(1)}
+          >
+            Reset
+          </button>
+          <button
+            type="button"
+            onClick={onClose}
+            className="inline-flex size-10 items-center justify-center rounded-full text-[#0F172A]"
+            aria-label="Close"
+          >
+            ×
+          </button>
+        </div>
+      </div>
+      <div
+        className="min-h-0 flex-1 overflow-auto p-3"
+        onWheel={(e) => {
+          if (!e.ctrlKey && Math.abs(e.deltaY) < 1) return;
+          setScale((s) => Math.min(5, Math.max(1, s + (e.deltaY < 0 ? 0.15 : -0.15))));
+        }}
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={url}
+          alt="Question image, enlarged"
+          className="mx-auto max-w-none"
+          style={{ width: `${scale * 100}%` }}
+        />
+      </div>
+    </div>
+  );
+}
+
+function Prompt({ item, chartShown }: { item: ExamItem; chartShown: boolean }) {
   const p = item.payload;
   const paragraphs = maps(p.paragraphs);
   const passage =
@@ -100,7 +183,11 @@ function Prompt({ item }: { item: ExamItem }) {
         <p className="text-base leading-8 text-[#141B2B]">{p.text}</p>
       ) : null}
       {typeof p.prompt === "string" ? (
-        <p className="whitespace-pre-wrap text-sm leading-7 text-[#1E293B]">{p.prompt}</p>
+        <p className="whitespace-pre-wrap text-sm leading-7 text-[#1E293B]">
+          {item.type === "writing_task1" && chartShown
+            ? placeChart(p.prompt, "above")
+            : p.prompt}
+        </p>
       ) : null}
       {typeof p.question === "string" ? (
         <p className="text-base font-semibold text-[#141B2B]">{p.question}</p>

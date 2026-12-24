@@ -10,7 +10,17 @@ type ChatMsg = {
   role: "ayra" | "user";
   text: string;
   time: string;
+  greeting?: boolean;
+  failed?: boolean;
+  question?: string;
+  reported?: boolean;
 };
+
+const REPORT_REASONS = [
+  "Offensive or harmful",
+  "Wrong or misleading",
+  "Something else",
+] as const;
 
 const SUGGESTIONS = [
   { label: "Practice exercises", icon: "/help-center/icon-book-sm.svg" },
@@ -60,6 +70,7 @@ const INITIAL: ChatMsg[] = [
     role: "ayra",
     text: "Hi! I'm Ayra, your Linguatude AI assistant. How can I help you today?",
     time: "Just now",
+    greeting: true,
   },
 ];
 
@@ -70,6 +81,10 @@ export function HelpCenterChat() {
   const [draft, setDraft] = useState("");
   const [quickHelpOpen, setQuickHelpOpen] = useState(true);
   const [sending, setSending] = useState(false);
+  const [reportFor, setReportFor] = useState<ChatMsg | null>(null);
+  const [reportError, setReportError] = useState<string | null>(null);
+  const [reportBusy, setReportBusy] = useState(false);
+  const [reportThanks, setReportThanks] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -98,6 +113,8 @@ export function HelpCenterChat() {
   async function send(text: string) {
     const trimmed = text.trim();
     if (!trimmed || sending) return;
+    const { ensureAiConsent } = await import("@/lib/ai-consent");
+    if (!(await ensureAiConsent())) return;
     const userMsg: ChatMsg = {
       id: `u-${Date.now()}`,
       role: "user",
@@ -133,6 +150,7 @@ export function HelpCenterChat() {
           role: "ayra",
           text: reply,
           time: nowLabel(),
+          question: trimmed,
         },
       ]);
     } catch (err) {
@@ -147,10 +165,47 @@ export function HelpCenterChat() {
           role: "ayra",
           text: textMsg,
           time: nowLabel(),
+          failed: true,
         },
       ]);
     } finally {
       setSending(false);
+    }
+  }
+
+  async function sendReport(reason: string) {
+    if (!reportFor || reportBusy) return;
+    setReportBusy(true);
+    setReportError(null);
+    try {
+      const { auth } = await import("@/lib/firebase");
+      const uid = auth.currentUser?.uid;
+      if (!uid) throw new Error("Sign in to report a reply.");
+      const { ayraReport, submitConcern } = await import("@/lib/concerns");
+      const { readDashboardExam } = await import(
+        "@/app/components/dashboard/use-dashboard-exam"
+      );
+      const exam = readDashboardExam();
+      await submitConcern({
+        uid,
+        examId: exam === "pte" ? "pte" : "ielts_ac",
+        type: "other",
+        details: ayraReport({
+          reason,
+          reply: reportFor.text,
+          question: reportFor.question,
+        }),
+      });
+      const id = reportFor.id;
+      setMessages((prev) =>
+        prev.map((m) => (m.id === id ? { ...m, reported: true } : m)),
+      );
+      setReportFor(null);
+      setReportThanks(true);
+    } catch {
+      setReportError("Could not send your report. Please try again.");
+    } finally {
+      setReportBusy(false);
     }
   }
 
@@ -222,6 +277,19 @@ export function HelpCenterChat() {
                       {m.text}
                     </div>
                     <p className="mt-1.5 text-[0.6875rem] text-[#94A3B8]">{m.time}</p>
+                    {!m.greeting && !m.failed ? (
+                      <button
+                        type="button"
+                        disabled={m.reported}
+                        onClick={() => {
+                          setReportError(null);
+                          setReportFor(m);
+                        }}
+                        className="mt-1 text-xs font-semibold text-[#2b5ce6] disabled:text-[#94A3B8]"
+                      >
+                        {m.reported ? "Reported" : "Report"}
+                      </button>
+                    ) : null}
                   </div>
                 </div>
               ) : (
@@ -238,6 +306,46 @@ export function HelpCenterChat() {
             )}
             <div ref={bottomRef} />
           </div>
+          {reportThanks ? (
+            <p className="px-4 pb-2 text-sm text-[#166534] sm:px-6">
+              Thank you. Our team will review this reply.
+            </p>
+          ) : null}
+
+          {reportFor ? (
+            <div className="fixed inset-0 z-[75] flex items-end justify-center bg-[#0F172A]/40 sm:items-center">
+              <div className="w-full max-w-md rounded-t-2xl bg-white p-5 sm:rounded-2xl">
+                <h2 className="text-lg font-bold text-[#141B2B]">Report this reply</h2>
+                <p className="mt-1 text-sm text-[#64748B]">
+                  What is wrong with it? Our team will review the reply.
+                </p>
+                {reportError ? (
+                  <p className="mt-3 text-sm text-red-700">{reportError}</p>
+                ) : null}
+                <div className="mt-3 flex flex-col">
+                  {REPORT_REASONS.map((reason) => (
+                    <button
+                      key={reason}
+                      type="button"
+                      disabled={reportBusy}
+                      onClick={() => void sendReport(reason)}
+                      className="flex min-h-11 items-center justify-between text-left text-[0.9375rem] font-medium text-[#334155]"
+                    >
+                      {reason}
+                      <span aria-hidden>›</span>
+                    </button>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setReportFor(null)}
+                  className="mt-2 inline-flex h-11 w-full items-center justify-center text-sm font-semibold text-[#64748B]"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+          ) : null}
 
           <div className="border-t border-[#F1F5F9] px-4 sm:px-6 lg:px-[1cm] py-4">
             <div className="mb-3 flex flex-wrap gap-1.5">

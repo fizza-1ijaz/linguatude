@@ -11,10 +11,13 @@ import { useDashboardExam } from "@/app/components/dashboard/use-dashboard-exam"
 import { useExamEntitlement } from "@/app/components/dashboard/use-exam-entitlement";
 import { getUserDisplayName } from "@/lib/auth";
 import { hasPremiumAccess } from "@/lib/entitlements";
-import { toDashboardExamId } from "@/lib/exam-ids";
+import { estimateLabel } from "@/lib/aggregates";
+import { useLearnerExamId } from "@/app/components/dashboard/use-learner-exam-id";
 import { practiceHref, queueTaskTitle } from "@/lib/practice-catalog";
 
-const STORAGE_KEY = "linguatude_daily_goal_modal_dismissed";
+function goalDismissKey(dateKey: string) {
+  return `linguatude_daily_goal_modal_dismissed_${dateKey}`;
+}
 
 function formatTestDate(iso: string) {
   const date = new Date(`${iso}T00:00:00`);
@@ -36,26 +39,75 @@ function greetingPrefix(date = new Date()): string {
 export function DashboardHome() {
   const { user } = useAuth();
   const exam = useDashboardExam();
-  const examId = toDashboardExamId(exam);
+  const examId = useLearnerExamId(exam);
   const { ent } = useExamEntitlement(exam);
   const premium = hasPremiumAccess(ent);
   const [goalModalOpen, setGoalModalOpen] = useState(false);
+  const [goalDateKey, setGoalDateKey] = useState<string | null>(null);
+  const [goalStreak, setGoalStreak] = useState<number | null>(null);
+  const [scoredToday, setScoredToday] = useState(0);
+  const [milestoneDays, setMilestoneDays] = useState<number | null>(null);
+  const [goalProgress, setGoalProgress] = useState(0);
   const [testDate, setTestDate] = useState<string | null>(null);
   const [streak, setStreak] = useState<number | null>(null);
+  const [level, setLevel] = useState("–");
+  const [dailyMinutes, setDailyMinutes] = useState<number | null>(null);
+  const [planReady, setPlanReady] = useState(false);
   const [queue, setQueue] = useState<
     Array<{ skill: string; type: string; minutes: number; reason: string }>
   >([]);
   const [queueReady, setQueueReady] = useState(false);
-  const firstName = getUserDisplayName(user).split(/\s+/)[0] || "there";
+  const [profileName, setProfileName] = useState<string | null>(null);
+  const firstName =
+    (profileName || getUserDisplayName(user)).split(/\s+/)[0] || "there";
 
   useEffect(() => {
-    try {
-      const dismissed = window.sessionStorage.getItem(STORAGE_KEY);
-      if (!dismissed) setGoalModalOpen(true);
-    } catch {
-      setGoalModalOpen(true);
+    if (!user?.uid) {
+      setGoalModalOpen(false);
+      return;
     }
-  }, []);
+    let cancelled = false;
+    void import("@/lib/daily-goal")
+      .then(({ loadDailyGoalProgress, streakMilestone }) =>
+        loadDailyGoalProgress(examId, user.uid).then((progress) => ({
+          progress,
+          streakMilestone,
+        })),
+      )
+      .then(({ progress, streakMilestone }) => {
+        if (cancelled || !progress) return;
+        const goal = progress.goalMinutes;
+        setGoalProgress(
+          goal && goal > 0
+            ? Math.min(1, progress.completedMinutes / goal)
+            : progress.reached
+              ? 1
+              : 0,
+        );
+        setGoalDateKey(progress.dateKey);
+        setGoalStreak(progress.streakDays);
+        setScoredToday(progress.scoredToday);
+        setMilestoneDays(streakMilestone(progress.streakDays));
+        if (!progress.reached) {
+          setGoalModalOpen(false);
+          return;
+        }
+        try {
+          const dismissed = window.sessionStorage.getItem(
+            goalDismissKey(progress.dateKey),
+          );
+          setGoalModalOpen(!dismissed);
+        } catch {
+          setGoalModalOpen(true);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setGoalModalOpen(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.uid, examId]);
 
   useEffect(() => {
     const state = readOnboardingState();
@@ -64,19 +116,51 @@ export function DashboardHome() {
 
   useEffect(() => {
     if (!user?.uid) {
-      setStreak(null);
+      setProfileName(null);
       return;
     }
     let cancelled = false;
-    void import("@/lib/aggregates")
-      .then(({ getAggregates }) => getAggregates(examId, user.uid))
-      .then((agg) => {
+    void import("@/lib/user-profile")
+      .then(({ getUserProfile }) => getUserProfile(user.uid))
+      .then((profile) => {
+        if (cancelled) return;
+        const name = profile?.displayName?.trim();
+        setProfileName(name || null);
+      })
+      .catch(() => {
+        if (!cancelled) setProfileName(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.uid]);
+
+  useEffect(() => {
+    if (!user?.uid) {
+      setStreak(null);
+      setLevel("–");
+      return;
+    }
+    let cancelled = false;
+    void Promise.all([
+      import("@/lib/aggregates").then(({ getAggregates, getOverallLevelEstimate }) =>
+        Promise.all([
+          getAggregates(examId, user.uid),
+          getOverallLevelEstimate(examId, user.uid),
+        ]),
+      ),
+    ])
+      .then(([[agg, overall]]) => {
         if (cancelled) return;
         const n = agg?.streak?.current;
         setStreak(typeof n === "number" ? n : 0);
+        setLevel(estimateLabel(overall));
       })
       .catch(() => {
-        if (!cancelled) setStreak(null);
+        if (!cancelled) {
+          setStreak(null);
+          setLevel("–");
+        }
       });
     return () => {
       cancelled = true;
@@ -84,11 +168,24 @@ export function DashboardHome() {
   }, [user?.uid, examId]);
 
   useEffect(() => {
+    if (!user?.uid) {
+      setPlanReady(true);
+      setQueueReady(true);
+      return;
+    }
     let cancelled = false;
-    void import("@/lib/plan")
-      .then(({ getStudyPlan }) => getStudyPlan(examId))
-      .then((plan) => {
+    void Promise.all([
+      import("@/lib/plan").then(({ getStudyPlan, getDailyGoalMinutes }) =>
+        Promise.all([
+          getStudyPlan(examId, user.uid),
+          getDailyGoalMinutes(examId, user.uid),
+        ]),
+      ),
+    ])
+      .then(([[plan, minutes]]) => {
         if (cancelled) return;
+        setDailyMinutes(minutes);
+        setPlanReady(true);
         const raw = plan?.todayQueue ?? [];
         const tasks = raw
           .filter((t): t is Record<string, unknown> => typeof t === "object" && t !== null)
@@ -103,12 +200,15 @@ export function DashboardHome() {
         setQueueReady(true);
       })
       .catch(() => {
-        if (!cancelled) setQueueReady(true);
+        if (!cancelled) {
+          setPlanReady(true);
+          setQueueReady(true);
+        }
       });
     return () => {
       cancelled = true;
     };
-  }, [examId]);
+  }, [examId, user?.uid]);
 
   useEffect(() => {
     if (!goalModalOpen) return;
@@ -121,8 +221,9 @@ export function DashboardHome() {
 
   function dismissGoalModal() {
     setGoalModalOpen(false);
+    if (!goalDateKey) return;
     try {
-      window.sessionStorage.setItem(STORAGE_KEY, "1");
+      window.sessionStorage.setItem(goalDismissKey(goalDateKey), "1");
     } catch {
       /* ignore */
     }
@@ -139,8 +240,8 @@ export function DashboardHome() {
               className="inline-flex items-center gap-1.5 rounded-full bg-[#FFF7ED] px-2.5 py-1.5 text-[13px] font-semibold text-[#EA580C] ring-1 ring-[#FED7AA]/80"
             >
               <FlameIcon className="size-3.5 text-[#F97316]" />
-              {streak == null
-                ? "Streak"
+              {streak == null || streak === 0
+                ? "–"
                 : `${streak} Day Streak`}
             </Link>
             <NotificationBellButton />
@@ -184,7 +285,11 @@ export function DashboardHome() {
                     Daily Goal
                   </p>
                   <p className="text-lg font-bold text-[#0F172A] sm:text-xl">
-                    30 min
+                    {!planReady
+                      ? "–"
+                      : dailyMinutes
+                        ? `${dailyMinutes} min`
+                        : "Not enough data"}
                   </p>
                 </div>
                 <div className="relative flex size-[5.25rem] items-center justify-center sm:size-[5.75rem]">
@@ -208,7 +313,7 @@ export function DashboardHome() {
                       fill="none"
                       stroke="#2b5ce6"
                       strokeWidth="8"
-                      strokeDasharray={`${2 * Math.PI * 36 * 0.85} ${2 * Math.PI * 36}`}
+                      strokeDasharray={`${2 * Math.PI * 36 * goalProgress} ${2 * Math.PI * 36}`}
                       strokeLinecap="round"
                     />
                   </svg>
@@ -313,9 +418,8 @@ export function DashboardHome() {
                   </p>
                 </div>
                 <p className="relative mt-2.5 max-w-xl text-[13px] leading-5 text-[#44403C] sm:text-sm sm:leading-6">
-                  {exam === "pte"
-                    ? "Your Writing improved 5 points this week. Focus on coherence today."
-                    : "Your Writing improved 0.5 bands this week. Focus on coherence today."}
+                  Complete a few practice tasks and your progress insight will
+                  appear here.
                 </p>
                 <Link
                   href="/dashboard/streak"
@@ -366,15 +470,16 @@ export function DashboardHome() {
                 <StatCell
                   icon={<FlameIcon className="size-4 text-[#F97316]" />}
                   iconBg="bg-[#FFF7ED]"
-                  value="7"
+                  value={streak == null || streak === 0 ? "–" : String(streak)}
                   label="STREAK"
                 />
                 <StatCell
                   icon={<StarIcon />}
                   iconBg="bg-[#EEF2FF]"
-                  value="12"
+                  value={level}
                   label="LEVEL"
                   border
+                  compact={level.length > 4}
                 />
                 {testDate ? (
                   <StatCell
@@ -464,6 +569,9 @@ export function DashboardHome() {
 
       <DailyGoalCompleteModal
         open={goalModalOpen}
+        streakDays={goalStreak}
+        scoredToday={scoredToday}
+        milestoneDays={milestoneDays}
         onKeepGoing={dismissGoalModal}
         onDone={dismissGoalModal}
       />

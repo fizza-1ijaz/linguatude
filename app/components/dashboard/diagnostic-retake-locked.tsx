@@ -7,7 +7,8 @@ import { DashboardShell } from "@/app/components/dashboard/dashboard-shell";
 import { NotificationBellButton } from "@/app/components/dashboard/notification-bell-button";
 import { useDashboardExam } from "@/app/components/dashboard/use-dashboard-exam";
 import { auth, db } from "@/lib/firebase";
-import { toDashboardExamId } from "@/lib/exam-ids";
+import { useLearnerExamId } from "@/app/components/dashboard/use-learner-exam-id";
+import { learnerExamIds } from "@/lib/exam-ids";
 import type { DiagnosticResult } from "@/lib/diagnostic";
 
 const SECTION_SCORES = [
@@ -19,7 +20,7 @@ const SECTION_SCORES = [
 
 export function DiagnosticRetakeLocked() {
   const exam = useDashboardExam();
-  const examId = toDashboardExamId(exam);
+  const examId = useLearnerExamId(exam);
   const [unlockLabel, setUnlockLabel] = useState("30 days after your last diagnostic");
   const [takenLabel, setTakenLabel] = useState("—");
   const [result, setResult] = useState<DiagnosticResult | null>(null);
@@ -31,7 +32,12 @@ export function DiagnosticRetakeLocked() {
       let latest: { at: number; result: DiagnosticResult | null } | null = null;
       for (const docSnap of snap.docs) {
         const data = docSnap.data();
-        if (data.examId !== examId) continue;
+        if (
+          typeof data.examId !== "string" ||
+          !learnerExamIds(examId).includes(data.examId)
+        ) {
+          continue;
+        }
         const finished = data.finishedAt ?? data.updatedAt ?? data.createdAt;
         const at =
           finished && typeof finished.toDate === "function"

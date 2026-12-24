@@ -9,8 +9,8 @@ import {
   PteBadge,
 } from "@/app/components/dashboard/progress-shared";
 import { useDashboardExam } from "@/app/components/dashboard/use-dashboard-exam";
+import { useLearnerExamId } from "@/app/components/dashboard/use-learner-exam-id";
 import { getAggregates, type LearnerAggregates } from "@/lib/aggregates";
-import { toDashboardExamId } from "@/lib/exam-ids";
 
 const WEEK_LABELS = [
   "11 weeks ago",
@@ -66,7 +66,7 @@ function buildHeatmap(activity: Record<string, number>): Cell[][] {
 
 export function ProgressStreakCalendar() {
   const exam = useDashboardExam();
-  const examId = toDashboardExamId(exam);
+  const examId = useLearnerExamId(exam);
   const [agg, setAgg] = useState<LearnerAggregates | null>(null);
 
   useEffect(() => {

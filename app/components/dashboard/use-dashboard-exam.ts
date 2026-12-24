@@ -24,10 +24,8 @@ export function useDashboardExam(): DashboardExam {
       setExam(readDashboardExam());
     }
     sync();
-    void import("@/lib/user-profile").then(async ({ getUserProfile }) => {
-      const profile = await getUserProfile();
-      const active = profile?.activeExam;
-      const next = active === "pte" ? "pte" : active === "ielts_ac" ? "ielts" : null;
+    void import("@/lib/learner-exam").then(async ({ resolveDashboardExam }) => {
+      const next = await resolveDashboardExam();
       if (!next) return;
       try {
         window.localStorage.setItem(EXAM_STORAGE_KEY, next);

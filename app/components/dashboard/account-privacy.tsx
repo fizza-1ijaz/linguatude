@@ -18,6 +18,7 @@ export function AccountPrivacy() {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [keptAccount, setKeptAccount] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [exportMessage, setExportMessage] = useState<string | null>(null);
 
@@ -181,13 +182,22 @@ export function AccountPrivacy() {
             </div>
           </div>
 
+          {keptAccount ? (
+            <p className="mt-4 rounded-lg border border-[#BBF7D0] bg-[#F0FDF4] px-3 py-2 text-sm text-[#166534]">
+              Your account is safe. Nothing changed.
+            </p>
+          ) : null}
+
           {!confirmDelete ? (
             <button
               type="button"
-              onClick={() => setConfirmDelete(true)}
+              onClick={() => {
+                setKeptAccount(false);
+                setConfirmDelete(true);
+              }}
               className="mt-4 inline-flex h-11 w-full items-center justify-center rounded-xl border border-[#FECACA] bg-[#FEF2F2] text-sm font-semibold text-[#B91C1C] transition hover:bg-[#FEE2E2]"
             >
-              Delete account
+              Delete my account
             </button>
           ) : (
             <div className="mt-4 rounded-xl border border-[#FECACA] bg-[#FEF2F2] p-4">
@@ -218,10 +228,11 @@ export function AccountPrivacy() {
                   onClick={() => {
                     setConfirmDelete(false);
                     setDeleteError(null);
+                    setKeptAccount(true);
                   }}
                   className="inline-flex h-11 flex-1 items-center justify-center rounded-xl border border-[#E2E8F0] bg-white text-sm font-semibold text-[#141B2B] transition hover:bg-[#F8FAFC] disabled:opacity-60"
                 >
-                  Cancel
+                  Keep my account
                 </button>
               </div>
             </div>

@@ -119,6 +119,8 @@ export async function submitAndScoreWriting(input: {
   sessionId?: string;
   response: Record<string, unknown>;
 }): Promise<string> {
+  const { requireAiConsent } = await import("@/lib/ai-consent");
+  await requireAiConsent();
   const attemptId = await createAttempt({
     examId: input.examId,
     itemId: input.itemId,
@@ -137,6 +139,8 @@ export async function saveMockWriting(input: {
   sessionId: string;
   response: Record<string, unknown>;
 }): Promise<string> {
+  const { requireAiConsent } = await import("@/lib/ai-consent");
+  await requireAiConsent();
   const attemptId = await createAttempt({
     examId: input.examId,
     itemId: input.itemId,

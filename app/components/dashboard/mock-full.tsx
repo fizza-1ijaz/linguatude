@@ -65,6 +65,8 @@ export function MockFull() {
 
   async function startFresh() {
     if (starting) return;
+    const { ensureAiConsent } = await import("@/lib/ai-consent");
+    if (!(await ensureAiConsent())) return;
     setStarting(true);
     setError(null);
     try {
@@ -103,12 +105,16 @@ export function MockFull() {
   function resume() {
     const id = activeId;
     if (!id) return;
-    try {
-      window.sessionStorage.setItem(MOCK_SESSION_KEY, id);
-    } catch {
-      /* ignore */
-    }
-    router.push("/dashboard/mock/listening");
+    void (async () => {
+      const { ensureAiConsent } = await import("@/lib/ai-consent");
+      if (!(await ensureAiConsent())) return;
+      try {
+        window.sessionStorage.setItem(MOCK_SESSION_KEY, id);
+      } catch {
+        /* ignore */
+      }
+      router.push("/dashboard/mock/listening");
+    })();
   }
 
   return (

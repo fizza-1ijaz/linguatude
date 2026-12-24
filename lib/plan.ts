@@ -1,5 +1,6 @@
 import { doc, getDoc, updateDoc } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
+import { learnerExamIds } from "@/lib/exam-ids";
 import { callRebuildPlan } from "@/lib/functions-learning";
 
 export type StudyPlanInfo = {
@@ -16,11 +17,33 @@ export type StudyPlanInfo = {
   pace?: string | null;
 };
 
-export async function getStudyPlan(
+function asPositiveMinutes(value: unknown): number | null {
+  const n = typeof value === "number" ? value : typeof value === "string" ? Number(value) : NaN;
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+
+/** Plan minutes first, then the minutes saved on the onboarding workspace. */
+export async function getDailyGoalMinutes(
   examId: string,
   uid = auth.currentUser?.uid,
-): Promise<StudyPlanInfo | null> {
+): Promise<number | null> {
   if (!uid) return null;
+  for (const id of learnerExamIds(examId)) {
+    const plan = await readStudyPlan(id, uid);
+    if (plan?.dailyMinutes) return plan.dailyMinutes;
+    const snap = await getDoc(doc(db, "users", uid, "workspaces", id));
+    const minutes = snap.exists()
+      ? asPositiveMinutes(snap.data()?.dailyMinutes)
+      : null;
+    if (minutes) return minutes;
+  }
+  return null;
+}
+
+async function readStudyPlan(
+  examId: string,
+  uid: string,
+): Promise<StudyPlanInfo | null> {
   const snap = await getDoc(doc(db, "users", uid, "plans", examId));
   if (!snap.exists()) return null;
   const data = snap.data();
@@ -28,8 +51,7 @@ export async function getStudyPlan(
   const date = data.testDate;
   return {
     mode: typeof data.mode === "string" ? data.mode : undefined,
-    dailyMinutes:
-      typeof data.dailyMinutes === "number" ? data.dailyMinutes : null,
+    dailyMinutes: asPositiveMinutes(data.dailyMinutes),
     studyDays: Array.isArray(data.studyDays)
       ? data.studyDays.filter((d): d is number => typeof d === "number")
       : null,
@@ -50,6 +72,18 @@ export async function getStudyPlan(
     restDay: Boolean(data.restDay),
     pace: typeof data.pace === "string" ? data.pace : null,
   };
+}
+
+export async function getStudyPlan(
+  examId: string,
+  uid = auth.currentUser?.uid,
+): Promise<StudyPlanInfo | null> {
+  if (!uid) return null;
+  for (const id of learnerExamIds(examId)) {
+    const plan = await readStudyPlan(id, uid);
+    if (plan) return plan;
+  }
+  return null;
 }
 
 /** Writes client-editable settings then asks the server to rebuild. */

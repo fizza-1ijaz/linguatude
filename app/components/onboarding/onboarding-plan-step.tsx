@@ -155,7 +155,6 @@ export function OnboardingPlanStep() {
       );
       if (exam) await markWorkspaceOnboardingCompleteAsync(exam);
       await updateUserProfileFields({
-        onboardingComplete: true,
         activeExam: exam === "pte" ? "pte" : "ielts_ac",
       });
     } catch {

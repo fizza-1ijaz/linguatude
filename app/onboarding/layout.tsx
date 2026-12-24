@@ -1,5 +1,6 @@
 import { RequireAuth } from "@/app/components/require-auth";
 import { DiagnosticSessionProvider } from "@/app/components/diagnostic/diagnostic-session-context";
+import { SkipFinishedOnboarding } from "@/app/components/onboarding/skip-finished-onboarding";
 
 export default function OnboardingLayout({
   children,
@@ -8,7 +9,9 @@ export default function OnboardingLayout({
 }) {
   return (
     <RequireAuth>
-      <DiagnosticSessionProvider>{children}</DiagnosticSessionProvider>
+      <SkipFinishedOnboarding>
+        <DiagnosticSessionProvider>{children}</DiagnosticSessionProvider>
+      </SkipFinishedOnboarding>
     </RequireAuth>
   );
 }

@@ -65,10 +65,26 @@ export async function ensureEntitlement(examId: string): Promise<EntitlementDoc 
   return getEntitlement(examId);
 }
 
+/** A 3-month plan gets its allowance again each month. Show that reset
+ *  before the server writes it on the next attempt. */
+function newMonthDue(ent: EntitlementDoc, now = new Date()): boolean {
+  if (ent.state !== "paid" && ent.state !== "paid_cancelled") return false;
+  const cycleEnd = asDate(ent.cycleEnd);
+  const periodEnd = asDate(ent.currentPeriodEnd);
+  if (!cycleEnd || !periodEnd) return false;
+  return (
+    now.getTime() >= cycleEnd.getTime() &&
+    now.getTime() < periodEnd.getTime() &&
+    periodEnd.getTime() - cycleEnd.getTime() >= 3 * 86400000
+  );
+}
+
 export function remainingAi(ent: EntitlementDoc | null | undefined): number | null {
   if (!ent) return null;
   const allowance = Number(ent.aiAllowance ?? 0);
-  const used = Number(ent.aiUsed ?? 0) + Number(ent.aiReserved ?? 0);
+  const used = newMonthDue(ent)
+    ? Number(ent.aiReserved ?? 0)
+    : Number(ent.aiUsed ?? 0) + Number(ent.aiReserved ?? 0);
   return Math.max(0, allowance - used);
 }
 
@@ -77,7 +93,7 @@ export function remainingMocks(
 ): number | null {
   if (!ent) return null;
   const allowance = Number(ent.mockAllowance ?? 0);
-  const used = Number(ent.mockUsed ?? 0);
+  const used = newMonthDue(ent) ? 0 : Number(ent.mockUsed ?? 0);
   return Math.max(0, allowance - used);
 }
 

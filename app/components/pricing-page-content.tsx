@@ -8,6 +8,7 @@ import { useState } from "react";
 import { Reveal, Stagger, StaggerItem } from "@/app/components/marketing-motion";
 import { useAuth } from "@/app/components/auth-provider";
 import { CurrencySelect, usePriceCurrency } from "@/app/components/currency-select";
+import { LegalLinksRow } from "@/app/components/legal-links-row";
 import { getPricingPlans, type PricingExamId } from "@/lib/content";
 import { startStripeCheckout } from "@/lib/functions-billing";
 import {
@@ -304,6 +305,9 @@ export function PricingPageContent() {
           </AnimatePresence>
         </div>
         </Reveal>
+        <div className="mx-auto mt-6 max-w-6xl px-4">
+          <LegalLinksRow />
+        </div>
       </section>
 
       <section

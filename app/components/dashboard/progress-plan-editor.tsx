@@ -11,8 +11,8 @@ import {
   PteBadge,
 } from "@/app/components/dashboard/progress-shared";
 import { useDashboardExam } from "@/app/components/dashboard/use-dashboard-exam";
-import { toDashboardExamId } from "@/lib/exam-ids";
-import { getStudyPlan, savePlanSettings } from "@/lib/plan";
+import { useLearnerExamId } from "@/app/components/dashboard/use-learner-exam-id";
+import { getDailyGoalMinutes, getStudyPlan, savePlanSettings } from "@/lib/plan";
 
 const GOALS = [15, 30, 45, 60] as const;
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
@@ -38,7 +38,7 @@ const FOCUS_OPTIONS = [
 export function ProgressPlanEditor() {
   const router = useRouter();
   const exam = useDashboardExam();
-  const examId = toDashboardExamId(exam);
+  const examId = useLearnerExamId(exam);
   const [goal, setGoal] = useState(30);
   const [studyDays, setStudyDays] = useState<Set<string>>(
     () => new Set(["Mon", "Tue", "Wed", "Thu", "Fri"]),
@@ -53,14 +53,15 @@ export function ProgressPlanEditor() {
     void (async () => {
       setLoading(true);
       try {
-        const plan = await getStudyPlan(examId);
-        if (cancelled || !plan) return;
-        if (
-          typeof plan.dailyMinutes === "number" &&
-          (GOALS as readonly number[]).includes(plan.dailyMinutes)
-        ) {
-          setGoal(plan.dailyMinutes);
+        const [plan, minutes] = await Promise.all([
+          getStudyPlan(examId),
+          getDailyGoalMinutes(examId),
+        ]);
+        if (cancelled) return;
+        if (minutes && (GOALS as readonly number[]).includes(minutes)) {
+          setGoal(minutes);
         }
+        if (!plan) return;
         if (plan.studyDays?.length) {
           const names = plan.studyDays
             .map((i) => DAYS[i])
