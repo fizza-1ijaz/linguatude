@@ -16,19 +16,36 @@ export type RegisteredDevice = {
 
 const DEVICE_ID_KEY = "linguatude.deviceId";
 
+function readDeviceCookie(): string | null {
+  if (typeof document === "undefined") return null;
+  const match = document.cookie.match(/(?:^|; )linguatude_device_id=([^;]+)/);
+  const value = match?.[1] ? decodeURIComponent(match[1]) : "";
+  return value.length >= 8 ? value : null;
+}
+
+function writeDeviceCookie(id: string) {
+  if (typeof document === "undefined") return;
+  document.cookie = `linguatude_device_id=${encodeURIComponent(id)}; path=/; max-age=31536000; SameSite=Lax`;
+}
+
+function newDeviceId(): string {
+  const alphabet = "abcdefghijklmnopqrstuvwxyz0123456789";
+  return Array.from({ length: 24 }, () =>
+    alphabet[Math.floor(Math.random() * alphabet.length)],
+  ).join("");
+}
+
 export function getOrCreateLocalDeviceId(): string {
   if (typeof window === "undefined") return "web_server";
   try {
-    let id = window.localStorage.getItem(DEVICE_ID_KEY);
-    if (!id || id.length < 8) {
-      const alphabet = "abcdefghijklmnopqrstuvwxyz0123456789";
-      id = Array.from({ length: 24 }, () =>
-        alphabet[Math.floor(Math.random() * alphabet.length)],
-      ).join("");
-      window.localStorage.setItem(DEVICE_ID_KEY, id);
-    }
+    let id = window.localStorage.getItem(DEVICE_ID_KEY) || readDeviceCookie();
+    if (!id || id.length < 8) id = newDeviceId();
+    window.localStorage.setItem(DEVICE_ID_KEY, id);
+    writeDeviceCookie(id);
     return id;
   } catch {
+    const fromCookie = readDeviceCookie();
+    if (fromCookie) return fromCookie;
     return `web_${Date.now().toString(36)}`;
   }
 }

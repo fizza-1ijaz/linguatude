@@ -60,6 +60,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           .catch(() => {
             /* ignore */
           });
+        void import("@/lib/free-credits")
+          .then(({ syncWebFreeCredits }) => syncWebFreeCredits())
+          .catch(() => {
+            /* ignore */
+          });
       }
     });
     return unsub;

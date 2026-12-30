@@ -15,6 +15,10 @@ const {
   uidForCustomer,
   applyStripeSubscription,
 } = require('./lib/stripe-billing');
+const {
+  syncWebFreeCredits,
+  recordWebFreeCreditUse,
+} = require('./lib/free-credits');
 
 if (!getApps().length) {
   initializeApp();
@@ -67,6 +71,40 @@ function asPlan(value) {
   if (value === 'monthly') return 'monthly';
   throw new HttpsError('invalid-argument', 'Choose monthly or 3 months.');
 }
+
+exports.syncWebFreeCredits = onCall(async (request) => {
+  const uid = requireUid(request);
+  try {
+    return await syncWebFreeCredits({
+      db: getFirestore(),
+      uid,
+      deviceId: request.data?.deviceId,
+    });
+  } catch (err) {
+    if (err && err.code === 'invalid-argument') {
+      throw new HttpsError('invalid-argument', err.message);
+    }
+    logger.error('syncWebFreeCredits failed', {err: String(err)});
+    throw new HttpsError('internal', 'Could not check free credits.');
+  }
+});
+
+exports.recordWebFreeCreditUse = onCall(async (request) => {
+  const uid = requireUid(request);
+  try {
+    return await recordWebFreeCreditUse({
+      db: getFirestore(),
+      uid,
+      deviceId: request.data?.deviceId,
+    });
+  } catch (err) {
+    if (err && err.code === 'invalid-argument') {
+      throw new HttpsError('invalid-argument', err.message);
+    }
+    logger.error('recordWebFreeCreditUse failed', {err: String(err)});
+    throw new HttpsError('internal', 'Could not record free credit use.');
+  }
+});
 
 exports.createStripeCheckout = onCall({secrets: STRIPE_SECRETS}, async (request) => {
   const uid = requireUid(request);

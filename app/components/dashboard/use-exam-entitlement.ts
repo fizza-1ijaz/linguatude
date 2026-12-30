@@ -30,11 +30,24 @@ export function useExamEntitlement(exam: DashboardExam): {
       return;
     }
     setReady(false);
+    let cancelled = false;
+    let ensured = false;
+    let snapped = false;
+    const markReady = () => {
+      if (!cancelled && ensured && snapped) setReady(true);
+    };
+    void import("@/lib/entitlements").then(({ ensureEntitlement }) =>
+      ensureEntitlement(examId).finally(() => {
+        ensured = true;
+        markReady();
+      }),
+    );
     const unsub = watchEntitlement(
       examId,
       (next) => {
         setEnt(next);
-        setReady(true);
+        snapped = true;
+        markReady();
       },
       user.uid,
     );
@@ -42,7 +55,10 @@ export function useExamEntitlement(exam: DashboardExam): {
       setEnt(null);
       setReady(true);
     }
-    return () => unsub?.();
+    return () => {
+      cancelled = true;
+      unsub?.();
+    };
   }, [examId, loading, user?.uid]);
 
   return { ent, ready, examId };

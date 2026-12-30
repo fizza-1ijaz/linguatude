@@ -129,6 +129,8 @@ export async function submitAndScoreWriting(input: {
     response: input.response,
   });
   await callScoreWritingAttempt(attemptId);
+  const { recordWebFreeCreditUse } = await import("@/lib/free-credits");
+  await recordWebFreeCreditUse();
   return attemptId;
 }
 
@@ -151,6 +153,8 @@ export async function saveMockWriting(input: {
   void callScoreWritingAttempt(attemptId).catch((err) => {
     console.warn("mock writing marking:", err);
   });
+  const { recordWebFreeCreditUse } = await import("@/lib/free-credits");
+  await recordWebFreeCreditUse();
   return attemptId;
 }
 

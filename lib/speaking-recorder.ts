@@ -78,5 +78,7 @@ export async function submitSpeakingRecording(input: {
     sessionId: input.sessionId,
   });
   await uploadSpeakingAudioForAttempt(attemptId, input.blob);
+  const { recordWebFreeCreditUse } = await import("@/lib/free-credits");
+  await recordWebFreeCreditUse();
   return attemptId;
 }

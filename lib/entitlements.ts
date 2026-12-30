@@ -62,6 +62,12 @@ export async function ensureEntitlement(examId: string): Promise<EntitlementDoc 
   } catch (err) {
     console.warn("ensureEntitlement:", err);
   }
+  try {
+    const { syncWebFreeCredits } = await import("@/lib/free-credits");
+    await syncWebFreeCredits();
+  } catch (err) {
+    console.warn("ensureEntitlement free credits:", err);
+  }
   return getEntitlement(examId);
 }
 
